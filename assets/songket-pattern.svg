@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <path id="star" d="M0-9L2.6-6.3L6.4-6.4L6.3-2.6L9 0L6.3 2.6L6.4 6.4L2.6 6.3L0 9L-2.6 6.3L-6.4 6.4L-6.3 2.6L-9 0L-6.3-2.6L-6.4-6.4L-2.6-6.3Z"/>
+  </defs>
+  <g stroke="#A68A50" stroke-width="1.6">
+    <use href="#star" x="16" y="16"/>
+    <use href="#star" x="48" y="48"/>
+  </g>
+  <g fill="#A68A50">
+    <path d="M48 12L52 16L48 20L44 16Z"/>
+    <path d="M16 44L20 48L16 52L12 48Z"/>
+  </g>
+</svg>

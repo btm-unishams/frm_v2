@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 380" fill="none">
+  <defs>
+    <linearGradient id="gold" x1="35" y1="20" x2="225" y2="350" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D8C7A1"/><stop offset=".55" stop-color="#CBBE9A"/><stop offset="1" stop-color="#D7CEB3"/>
+    </linearGradient>
+  </defs>
+  <g stroke="url(#gold)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M42 24C34 92 44 177 85 249C119 309 169 339 239 344"/>
+    <path d="M42 76C29 63 32 38 42 20C52 39 54 61 42 76Z"/>
+    <path d="M41 113C22 108 14 92 15 75C33 79 44 95 41 113Z"/>
+    <path d="M43 132C40 112 48 94 61 84C67 104 60 124 43 132Z"/>
+    <path d="M49 157C27 154 15 138 13 119C34 120 48 135 49 157Z"/>
+    <path d="M57 183C50 160 56 139 69 126C79 148 74 170 57 183Z"/>
+    <path d="M69 213C44 215 26 200 20 180C44 177 63 191 69 213Z"/>
+    <path d="M82 242C70 220 72 196 83 180C98 201 99 225 82 242Z"/>
+    <path d="M102 273C77 281 54 271 42 253C66 244 90 252 102 273Z"/>
+    <path d="M121 296C103 276 99 251 106 231C126 248 134 273 121 296Z"/>
+    <path d="M149 318C125 331 99 327 83 312C105 298 132 299 149 318Z"/>
+    <path d="M171 331C149 317 138 295 140 273C163 284 178 306 171 331Z"/>
+    <path d="M199 340C179 356 154 357 135 346C153 329 179 326 199 340Z"/>
+    <path d="M211 342C188 332 176 311 175 290C200 298 216 317 211 342Z"/>
+  </g>
+</svg>

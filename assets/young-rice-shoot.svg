@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 360" fill="none">
+  <defs>
+    <linearGradient id="shoot-gold" x1="160" y1="20" x2="160" y2="340" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D8C7A1"/>
+      <stop offset=".55" stop-color="#D7CEB3"/>
+      <stop offset="1" stop-color="#CBBE9A"/>
+    </linearGradient>
+  </defs>
+  <!-- Staggered leaf sheaths and arching tips keep the silhouette organic. -->
+  <g fill="url(#shoot-gold)">
+    <path d="M154 332C159 259 145 174 153 100C157 61 169 34 187 22C168 50 167 88 169 124C173 197 170 270 163 333Z"/>
+    <path d="M157 310C152 255 136 213 116 173C98 137 91 112 100 94C79 110 86 143 101 177C123 227 145 265 157 310Z"/>
+    <path d="M163 275C170 219 178 163 193 124C206 90 224 79 235 100C228 65 203 75 187 105C163 150 157 214 163 275Z"/>
+    <path d="M154 307C156 319 155 329 153 339C156 342 160 342 163 339C166 327 166 317 165 305Z"/>
+  </g>
+</svg>

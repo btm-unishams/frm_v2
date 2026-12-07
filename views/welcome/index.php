@@ -1,0 +1,57 @@
+<?php
+if (!defined('FRM_V2')) { http_response_code(403); exit('Forbidden'); }
+$en = $lang === 'en';
+function welcome_t($bm, $en) { return $_SESSION['welcome_lang'] === 'en' ? $en : $bm; }
+function welcome_url($args = array()) { return frm_v2_e('index.php?' . http_build_query(array_merge(array('route'=>'home'), $args))); }
+function welcome_card($url, $icon, $title, $desc, $action) {
+    echo '<a class="card" href="'.$url.'"><span class="icon">'.frm_v2_e($icon).'</span><h2>'.frm_v2_e($title).'</h2><p>'.frm_v2_e($desc).'</p><span class="action">'.frm_v2_e($action).' &rarr;</span></a>';
+}
+function welcome_name($row) { return welcome_t($row['namaprog_bm'], $row['namaprog_eng']); }
+$context = array('step'=>$step,'category'=>$category,'by'=>$by,'intake'=>$intake,'programme'=>$programme);
+?>
+<!doctype html>
+<html lang="<?php echo $en ? 'en' : 'ms'; ?>">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>UniSHAMS | <?php echo welcome_t('Kemasukan','Admissions'); ?></title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:var(--background);color:var(--text);font:16px/1.55 Arial,sans-serif}header{background:var(--secondary);color:white;border-bottom:4px solid var(--primary)} .bar{max-width:1080px;margin:auto;padding:18px 24px;display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}.brand{font-size:25px;font-weight:bold;letter-spacing:1px;color:white;text-decoration:none}.brand small{display:block;font-size:11px;font-weight:normal;letter-spacing:0;color:var(--header-muted)}.lang a{display:inline-block;padding:7px 12px;color:white;text-decoration:none;border:1px solid var(--header-border);border-radius:6px;margin-left:4px}.lang a.current{background:white;color:var(--secondary)}main{max-width:1000px;margin:auto;padding:44px 24px 60px}.eyebrow{color:var(--muted);font-weight:bold;font-size:13px;text-transform:uppercase;letter-spacing:1.7px}h1{font-size:36px;line-height:1.2;margin:10px 0} .intro{color:var(--muted);max-width:720px;margin-bottom:28px}.grid{display:flex;flex-wrap:wrap;gap:18px}.card{flex:1 1 320px;min-width:0;background:white;border:1px solid var(--border);border-radius:16px;padding:26px;text-decoration:none;color:inherit;box-shadow:0 5px 16px rgba(19,43,80,.05);display:flex;flex-direction:column;transition:background .15s,border-color .15s}.card:hover,.card:focus{border-color:var(--link);background:var(--tint)}.icon{display:inline-block;background:var(--tint);color:var(--link);font-size:24px;border-radius:12px;width:52px;height:52px;text-align:center;padding-top:6px}.card h2{font-size:20px;line-height:1.35;margin:17px 0 5px}.card p{color:var(--muted);margin:0 0 18px}.action{font-size:14px;font-weight:bold;color:var(--link);margin-top:auto}.back{display:inline-block;color:var(--link);margin-bottom:20px}.notice,.summary{background:white;border-radius:12px;border:1px solid var(--border);padding:22px;margin:10px 0 24px}.summary strong{display:block;font-size:20px}.list{display:flex;flex-direction:column;gap:12px}.row{display:flex;align-items:center;justify-content:space-between;gap:15px;background:white;border:1px solid var(--border);border-radius:12px;padding:18px}.row strong{display:block}.row small{color:var(--muted)}.btn{background:var(--primary);color:white;white-space:nowrap;text-decoration:none;font-weight:bold;border-radius:8px;padding:10px 18px;display:inline-block}.btn:hover{background:var(--link)}footer{text-align:center;color:var(--muted);padding:20px;font-size:12px}@media(max-width:600px){main{padding:26px 16px}h1{font-size:28px}.card{flex-basis:100%;padding:20px}.row{align-items:flex-start;flex-direction:column}.bar{padding:13px 16px}}
+</style><link rel="stylesheet" href="assets/theme.css?v=<?php echo filemtime(FRM_V2_BASE_PATH . '/assets/theme.css'); ?>">
+</head><body><?php require FRM_V2_VIEWS_PATH . '/layouts/header.php'; ?>
+
+<main class="<?php echo $step === 'home' ? 'admissions-home' : 'admissions-step'; ?>"><div class="eyebrow"><?php echo welcome_t('SISTEM PERMOHONAN KEMASUKAN','UniSHAMS Admission Application System'); ?></div>
+<?php if ($step === 'home'): ?>
+<section class="admissions-hero" aria-labelledby="welcome-title">
+<h1 id="welcome-title"><?php echo welcome_t('Semai Masa Depan Anda','Nurture Your Future'); ?><br><span><?php echo welcome_t('di UniSHAMS','at UniSHAMS'); ?></span></h1>
+<p class="hero-description"><?php echo welcome_t('Terokai perjalanan akademik anda bersama UniSHAMS.','Begin your academic journey with UniSHAMS and grow into your full potential.'); ?></p>
+<div class="hero-actions">
+<a class="hero-primary" href="<?php echo welcome_url(array('step'=>'citizenship')); ?>"><?php echo welcome_t('Mula permohonan','Start your application'); ?> <span aria-hidden="true">↗</span></a>
+<a class="hero-secondary" href="index.php?route=login"><?php echo welcome_t('Log masuk','Sign in'); ?> <span aria-hidden="true">→</span></a>
+</div>
+<p class="hero-returning"><?php echo welcome_t('Pemohon baharu? Mulakan permohonan. Sudah mempunyai akaun? Log masuk untuk meneruskan.','New applicant? Start an application. Already have an account? Sign in to continue.'); ?></p>
+</section>
+<?php elseif ($step === 'citizenship'): ?>
+<h1><?php echo welcome_t('Saya merupakan pelajar…','I am a…'); ?></h1><p class="intro"><?php echo welcome_t('Pilih kategori anda.','Choose your applicant category.'); ?></p><a class="back" href="<?php echo welcome_url(); ?>">← <?php echo welcome_t('Kembali','Back'); ?></a><div class="grid">
+<?php welcome_card(welcome_url(array('step'=>'local')), 'MY', welcome_t('MALAYSIA','MALAYSIAN'), welcome_t('Permohonan warganegara Malaysia.','Application for Malaysian citizens.'), welcome_t('Pilih','Select')); welcome_card(welcome_url(array('step'=>'method','category'=>'international')), '◎', welcome_t('ANTARABANGSA','INTERNATIONAL'), welcome_t('Permohonan pelajar antarabangsa.','Application for international students.'), welcome_t('Pilih','Select')); ?></div>
+<?php elseif ($step === 'local'): ?>
+<h1><?php echo welcome_t('Pilih kategori program','Choose a programme category'); ?></h1><a class="back" href="<?php echo welcome_url(array('step'=>'citizenship')); ?>">← <?php echo welcome_t('Kembali','Back'); ?></a><div class="grid">
+<?php welcome_card(welcome_url(array('step'=>'method','category'=>'medic')), '✚', welcome_t('Ijazah Sarjana Muda Perubatan & Ijazah Sarjana Muda Pembedahan','Bachelor of Medicine & Bachelor of Surgery'), 'MBBS', welcome_t('Lihat pilihan','Explore')); welcome_card(welcome_url(array('step'=>'method','category'=>'local')), '▤', welcome_t('Program Ijazah Sarjana Muda Lain-lain','Other Bachelor Degree Programmes'), welcome_t('Terokai juga program diploma yang tersedia.','Explore available diploma programmes too.'), welcome_t('Lihat pilihan','Explore')); ?></div>
+<?php elseif ($step === 'method'): ?>
+<h1><?php echo welcome_t('Bagaimanakah anda ingin mencari program?','How would you like to find a programme?'); ?></h1><a class="back" href="<?php echo welcome_url(array('step'=>$category==='international'?'citizenship':'local')); ?>">← <?php echo welcome_t('Kembali','Back'); ?></a><div class="grid">
+<?php welcome_card(welcome_url(array('step'=>'catalogue','category'=>$category,'by'=>'programme')), '▤', welcome_t('Mengikut Program Pengajian','By Programme'), welcome_t('Saya sudah mempunyai program pengajian pilihan.','I have a programme in mind.'), welcome_t('Lihat program','View programmes')); welcome_card(welcome_url(array('step'=>'catalogue','category'=>$category,'by'=>'intake')), '▦', welcome_t('Mengikut Sesi Kemasukan','By Intake'), welcome_t('Saya ingin melihat program bagi sesi tertentu.','I want to see programmes for a specific intake.'), welcome_t('Lihat sesi','View intakes')); ?></div>
+<?php elseif ($step === 'catalogue'): ?>
+<h1><?php echo $by==='intake'?welcome_t('Sesi Kemasukan','Intakes'):welcome_t('Program Pengajian','Programmes'); ?></h1><a class="back" href="<?php echo welcome_url(array('step'=>'method','category'=>$category)); ?>">← <?php echo welcome_t('Kaedah carian','Search method'); ?></a>
+<?php if ($error || !$rows): ?><div class="notice"><?php echo $error?welcome_t('Senarai tidak dapat dimuatkan buat masa ini. Cuba lagi kemudian.','The list is temporarily unavailable. Please try again later.'):welcome_t('Tiada pengambilan dibuka buat masa ini.','No open intakes at the moment.'); ?></div><?php else: ?>
+<div class="list"><?php $seen=array(); $shown=0; foreach($rows as $row):
+    if ($by==='intake' && $intake!=='' && $row['sesi_intake']!==$intake) continue;
+    if ($by==='programme' && $programme!=='' && $row['kod_prog']!==$programme) continue;
+    $detail=($by==='intake' && $intake!=='') || ($by==='programme' && $programme!=='');
+    $key=$detail?$row['sesi_intake'].'|'.$row['kod_prog']:($by==='intake'?$row['sesi_intake']:$row['kod_prog']);
+    if(isset($seen[$key])) continue; $seen[$key]=true; $shown++;
+    $label=$by==='intake'?($detail?welcome_name($row):$row['nama_intake']):welcome_name($row);
+    $args=array('step'=>$detail?'apply':'catalogue','category'=>$category,'by'=>$by);
+    if($detail || $by==='intake') $args['intake']=$row['sesi_intake'];
+    if($detail || $by==='programme') $args['programme']=$row['kod_prog'];
+?><div class="row"><div><strong><?php echo frm_v2_e($label); ?></strong><?php if($detail): ?><div><?php echo frm_v2_e($row['nama_intake']); ?></div><?php endif; ?><?php if($detail || $by==='intake'): ?><small><?php echo welcome_t('Tarikh tutup: ','Closing date: '); echo frm_v2_e(date('d/m/Y',strtotime($row['tarikh_tamat']))); ?></small><?php endif; ?></div><a class="btn" href="<?php echo welcome_url($args); ?>"><?php echo $detail?welcome_t('Mohon','Apply'):($by==='programme'?welcome_t('Lihat sesi kemasukan','View Intakes'):welcome_t('Lihat pilihan','View options')); ?></a></div><?php endforeach; if(!$shown): ?><div class="notice"><?php echo welcome_t('Pilihan tidak lagi tersedia.','This selection is no longer available.'); ?></div><?php endif; ?></div><?php endif; ?>
+<?php elseif ($step === 'apply'): ?>
+<h1><?php echo welcome_t('Adakah anda sudah mempunyai akaun permohonan UniSHAMS?','Do you already have a UniSHAMS application account?'); ?></h1><a class="back" href="<?php echo welcome_url(array('step'=>'catalogue','category'=>$category,'by'=>$by==='intake'?'intake':'programme')); ?>">← <?php echo welcome_t('Kembali','Back'); ?></a>
+<?php if($selected && !$error): ?><div class="summary"><strong><?php echo frm_v2_e(welcome_name($selected)); ?></strong><?php echo frm_v2_e($selected['nama_intake']); ?></div><div class="grid"><?php welcome_card('index.php?route=register', '+', welcome_t('Belum, daftar akaun','No, create an account'), welcome_t('Daftar sebagai pemohon baharu.','Register as a new applicant.'), welcome_t('Daftar','Register')); welcome_card('index.php?route=login','→',welcome_t('Ya, log masuk','Yes, sign in'),welcome_t('Gunakan akaun sedia ada.','Use your existing account.'),welcome_t('Log masuk','Sign in')); ?></div><?php else: ?><div class="notice"><?php echo welcome_t('Pilihan tidak tersedia. Sila pilih semula.','Selection unavailable. Please choose again.'); ?></div><?php endif; ?>
+<?php endif; ?></main><footer><p class="footer-help"><?php echo welcome_t('Perlukan bantuan?','Need assistance?'); ?> <a href="https://unishams.edu.my/quick-links/contact-us"><?php echo welcome_t('Hubungi UniSHAMS','Contact UniSHAMS'); ?></a></p>© <?php echo date('Y'); ?> UniSHAMS</footer></body></html>

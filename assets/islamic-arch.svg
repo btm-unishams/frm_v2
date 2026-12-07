@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 480" fill="none">
+  <!-- Open, nested pointed arches; the left edge continues beyond the viewport. -->
+  <g stroke="#9585AD" stroke-width="1.5" stroke-linecap="round">
+    <path d="M-164 476V271C-164 156-60 99 70 20C200 99 304 156 304 271V476"/>
+    <path d="M-132 476V280C-132 180-42 128 70 59C182 128 272 180 272 280V476"/>
+    <path d="M-100 476V289C-100 204-24 157 70 98C164 157 240 204 240 289V476"/>
+  </g>
+</svg>

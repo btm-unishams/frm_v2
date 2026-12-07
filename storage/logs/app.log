@@ -1,0 +1,15 @@
+[2026-12-01 10:29:16] Credential lookup failed. {"module":"frm","host":"localhost","error":"Module credentials not found."}
+[2026-12-01 10:29:16] Database configuration failed. {"database":"kuin_app","module":"frm","error":"Database credentials could not be loaded."}
+[2026-12-01 10:29:16] Welcome catalogue unavailable.
+[2026-12-01 10:29:21] Credential lookup failed. {"module":"frm","host":"localhost","error":"Module credentials not found."}
+[2026-12-01 10:29:21] Database configuration failed. {"database":"kuin_app","module":"frm","error":"Database credentials could not be loaded."}
+[2026-12-01 10:29:21] Welcome catalogue unavailable.
+[2026-12-01 10:29:34] Credential lookup failed. {"module":"frm","host":"localhost","error":"Module credentials not found."}
+[2026-12-01 10:29:34] Database configuration failed. {"database":"kuinselect","module":"frm","error":"Database credentials could not be loaded."}
+[2026-12-01 10:29:34] Registration page failed. {"error":"Database connection failed."}
+[2026-12-01 10:29:41] Credential lookup failed. {"module":"frm","host":"localhost","error":"Module credentials not found."}
+[2026-12-01 10:29:41] Database configuration failed. {"database":"kuinselect","module":"frm","error":"Database credentials could not be loaded."}
+[2026-12-01 10:29:41] Registration page failed. {"error":"Database connection failed."}
+[2026-12-01 10:30:17] Credential lookup failed. {"module":"frm","host":"localhost","error":"Module credentials not found."}
+[2026-12-01 10:30:17] Database configuration failed. {"database":"kuinselect","module":"frm","error":"Database credentials could not be loaded."}
+[2026-12-01 10:30:17] Registration page failed. {"error":"Database connection failed."}
