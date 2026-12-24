@@ -111,6 +111,9 @@ function frm_v2_programme_handler($handler, $route)
                 frm_v2_programme_save($owner, $siri, $data['choices']);
                 $_SESSION['siri_mohon'] = $siri;
                 unset($_SESSION['pending_application']);
+                if (isset($_POST['saveAndNext'])) {
+                    frm_v2_response_redirect('index.php?route=education');
+                }
                 frm_v2_response_redirect('index.php?route=programme&saved=1');
             }
         }

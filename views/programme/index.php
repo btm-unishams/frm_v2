@@ -44,9 +44,9 @@ $isEnglish = frm_v2_language() === 'en';
                     <p class="programme-full-name" id="programme-name-<?php echo $rank; ?>" aria-live="polite"></p>
                 </div>
             <?php } ?>
-            <div class="application-footer">
-                <a href="index.php?route=intake"><?php echo frm_v2_e(frm_v2_t('Back')); ?></a>
-                <button type="submit"><?php echo $isEnglish ? 'Save choices' : 'Simpan pilihan'; ?></button>
+            <div class="application-footer" style="justify-content: flex-end">
+                <button type="submit" name="saveChoices" value="1"><?php echo $isEnglish ? 'Save' : 'Simpan'; ?></button>
+                <button type="submit" name="saveAndNext" value="1"><?php echo frm_v2_e(frm_v2_t('Next')); ?> &rarr;</button>
             </div>
         </form>
         <script>
