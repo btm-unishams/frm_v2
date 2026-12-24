@@ -34,7 +34,7 @@ function frm_v2_academic_subject_action($owner, $siri, $code, $action, $input)
             if (!$existing) { throw new InvalidArgumentException('Baris subjek tidak ditemui.'); }
             if ($subject !== (string) $existing['subjek']) { throw new InvalidArgumentException('Subjek yang disimpan tidak boleh ditukar. Buang baris dan tambah subjek yang betul.'); }
         } else {
-            $offered = array_column(frm_v2_academic_subject_options($pdo, $record['level']), 'kodsubjek');
+            $offered = array_column(frm_v2_academic_subject_options($pdo, $record['level'], $application['medical']), 'kodsubjek');
             if (!in_array($subject, $offered, true)) { throw new InvalidArgumentException('Sila pilih mata pelajaran yang sah.'); }
             // The owner lock serialises concurrent additions, including other browser tabs.
             $stmt = $pdo->prepare('SELECT id_daftar FROM iform_edusubjek WHERE kod_edu = :code AND subjek = :subject LIMIT 1 FOR UPDATE');
@@ -52,7 +52,7 @@ function frm_v2_academic_subject_action($owner, $siri, $code, $action, $input)
             if ($application['medical'] && in_array($meta['jenis_skor'] ?? '', array('C', 'P'), true)) {
                 frm_v2_academic_number($grade, $meta['jenis_skor'] === 'P' ? 100 : 4, 'Skor mata pelajaran');
             } else {
-                $allowed = array_map('strval', array_column(frm_v2_academic_grades($pdo, $record['level'], $record['year']), 'nilaigred'));
+                $allowed = array_map('strval', array_column(frm_v2_academic_grades($pdo, $record['level'], $record['year'], $application['medical']), 'nilaigred'));
                 if (!in_array($grade, $allowed, true)) { throw new InvalidArgumentException('Gred mata pelajaran tidak sepadan dengan tahun kelayakan yang telah disimpan.'); }
             }
             if ($action === 'add') {

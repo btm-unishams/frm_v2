@@ -131,8 +131,11 @@ implemented features below are not a claim that production testing has passed.
 - Selection and unsaved drafts are scoped by applicant and application in the PHP
   session. Saved database records seed the choices when a new session starts.
   Unsaved choices/drafts are not durable across logout or session expiry.
-- Removing a selection does not delete any academic rows. Saved records can be
-  selected again without duplication. Multiple records of the same qualification
+- Unticking SPM/STPM/STAM now asks for confirmation and restores the tick on
+  cancellation. Confirmation uses the same protected deletion as the explicit trash
+  action on higher-qualification cards, deleting the owned record,
+  its subject results and semester results in a transaction. Saved records that
+  remain can be selected again without duplication. Multiple records of the same qualification
   type remain supported, with confirmation before adding another instance.
 - No database structure changes were made. Browser language switching preserves
   the selection/details step through the existing `step` navigation parameter.
@@ -141,6 +144,12 @@ implemented features below are not a claim that production testing has passed.
   refresh, scoped accordion fields, bilingual rendering, and invalid submissions.
   The fourteen existing academic backend groups continue to pass.
 - Live browser interactions and the actual MySQL database remain unverified.
+- Higher-qualification choices use selected cards with accessible trash icons.
+  Newly added unsaved cards are removed after confirmation; server-held choices
+  use a CSRF-protected POST. Other choices currently on the page are retained,
+  deleting the last choice is supported, and failure rolls back linked deletions.
+  Seven deletion regression groups and four checkbox interaction checks passed,
+  including cancellation, exam cascades and preservation of other qualifications.
 
 ## Independent academic updates
 
@@ -185,7 +194,26 @@ implemented features below are not a claim that production testing has passed.
   PHP/JavaScript syntax checks. Live browser and production database verification
   remain pending; no deployment was performed.
 
-## Initial documentation review
+## ISMPB and international academic view review
+
+- Reviewed local ISMPB, international non-medical and international ISMPB paths
+  against the legacy medical qualification/subject selectors and international form.
+- Corrected medical matriculation/foundation so school/pre-university subject
+  results and their numeric scores remain visible, instead of semester-only content.
+- School/pre-university medical certificates do not require a programme name.
+  Existing hidden programme/field values are retained when their fields are hidden.
+- Medical equivalents prefer their own O-Level/A-Level subject/grade reference
+  rows, retaining the prior mapped reference fallback where dedicated rows are absent.
+- Compulsory subjects are shared between form rendering and validation, including
+  the legacy medical school/pre-university reference subjects.
+- International institution countries remain selectable and scores follow the
+  qualification's CGPA/percentage metadata. Semester entry is shown for higher
+  qualifications; previously saved semester rows remain accessible.
+- Six pathway regression groups passed, together with the previous 37 academic
+  groups, and PHP 8.4 lint. These are offline fixtures/render checks; actual server
+  reference data and signed-in browser flows remain unverified.
+
+## Initial documentation verification
 
 Git status, remote configuration, tracked files, commit history, and relevant
 source files were inspected. No application execution, PHP lint, database writes,

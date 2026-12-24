@@ -49,11 +49,11 @@ function frm_v2_academic_flow_state($pdo, $owner, $siri, $application)
     return $_SESSION['academic_flow'][$owner][$siri];
 }
 
-function frm_v2_academic_flow_selection($pdo, $owner, $application, $state, $input)
+function frm_v2_academic_flow_selection($pdo, $owner, $application, $state, $input, $allowEmpty = false, $excludedCodes = array())
 {
     $map = frm_v2_academic_level_categories($application, frm_v2_academic_levels($pdo));
     $previous = array_column($state['items'], null, 'id');
-    $records = frm_v2_academic_records($pdo, $owner);
+    $records = array_values(array_filter(frm_v2_academic_records($pdo, $owner), function ($record) use ($excludedCodes) { return !in_array($record['kod_edu'], $excludedCodes, true); }));
     $exams = isset($input['exams']) ? $input['exams'] : array();
     $higher = isset($input['higher']) ? $input['higher'] : array();
     if (!is_array($exams) || !is_array($higher) || count($higher) > 20) { throw new InvalidArgumentException('Pilihan kelayakan tidak sah.'); }
@@ -89,10 +89,37 @@ function frm_v2_academic_flow_selection($pdo, $owner, $application, $state, $inp
         if (in_array($level, array('SPM', 'STPM', 'STAM'), true)) { throw new InvalidArgumentException('Gunakan pilihan peperiksaan di atas.'); }
         $items[] = $make($level, frm_v2_academic_text($row, 'id'), frm_v2_academic_text($row, 'repeat') === '1');
     }
-    if (!$items) { throw new InvalidArgumentException('Sila pilih sekurang-kurangnya satu kelayakan akademik.'); }
+    if (!$items && !$allowEmpty) { throw new InvalidArgumentException('Sila pilih sekurang-kurangnya satu kelayakan akademik.'); }
     $removed = 0;
     foreach ($records as $record) { if (!isset($usedCodes[$record['kod_edu']])) { $removed++; } }
     return array('items' => $items, 'removed_saved' => $removed, 'row_actions' => true);
+}
+
+function frm_v2_academic_flow_delete_choice($pdo, $owner, $siri, $application, $state, $input)
+{
+    if (!frm_v2_academic_editable($pdo, $application)) { throw new InvalidArgumentException('Permohonan ini tidak dibuka untuk kemas kini.'); }
+    $id = frm_v2_academic_text($input, 'deleteSelectedQualification');
+    $byId = array_column($state['items'], null, 'id');
+    if (!isset($byId[$id])) {
+        throw new InvalidArgumentException('Pilihan kelayakan tidak sah.');
+    }
+    $code = $byId[$id]['code'];
+    if (in_array($byId[$id]['level'], array('SPM', 'STPM', 'STAM'), true)) {
+        $exams = $input['exams'] ?? array();
+        if (!is_array($exams)) { throw new InvalidArgumentException('Pilihan peperiksaan tidak sah.'); }
+        $input['exams'] = array_values(array_filter($exams, function ($exam) use ($byId, $id) { return $exam !== $byId[$id]['level']; }));
+    }
+    $higher = $input['higher'] ?? array();
+    if (!is_array($higher)) { throw new InvalidArgumentException('Pilihan kelayakan tidak sah.'); }
+    $input['higher'] = array_values(array_filter($higher, function ($row) use ($byId, $id, $code) {
+        if (!is_array($row)) { throw new InvalidArgumentException('Pilihan kelayakan tidak sah.'); }
+        $rowId = frm_v2_academic_text($row, 'id');
+        return $rowId !== $id && !($code !== '' && isset($byId[$rowId]) && $byId[$rowId]['code'] === $code);
+    }));
+    // Validate the remaining choices first, without reattaching the record being deleted.
+    $next = frm_v2_academic_flow_selection($pdo, $owner, $application, $state, $input, true, $code !== '' ? array($code) : array());
+    if ($code !== '') { frm_v2_academic_delete($owner, $siri, $code); }
+    return $next;
 }
 
 function frm_v2_academic_flow_payload($pdo, $owner, $application, $item)
@@ -217,6 +244,11 @@ function frm_v2_education_flow_handler($handler, $route)
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!frm_v2_csrf_verify()) { throw new InvalidArgumentException(frm_v2_t('Invalid request token. Please try again.')); }
             if (frm_v2_academic_text($_POST, 'siri_mohon') !== $siri) { throw new InvalidArgumentException('Sesi permohonan telah berubah. Sila muat semula halaman.'); }
+            if (isset($_POST['deleteSelectedQualification'])) {
+                $state = frm_v2_academic_flow_delete_choice($pdo, $owner, $siri, $application, $state, $_POST);
+                $_SESSION['academic_flow'][$owner][$siri] = $state;
+                frm_v2_response_redirect('index.php?route=education&deleted=1');
+            }
             if (isset($_POST['selectQualifications'])) {
                 $state = frm_v2_academic_flow_selection($pdo, $owner, $application, $state, $_POST);
                 $_SESSION['academic_flow'][$owner][$siri] = $state;

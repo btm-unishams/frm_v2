@@ -65,17 +65,19 @@ function frm_v2_academic_allowed_levels($application, $category, $levels)
     });
 }
 
-function frm_v2_academic_subject_options($pdo, $level)
+function frm_v2_academic_subject_options($pdo, $level, $medical = false)
 {
-    $mapped = $level === 'OLEVEL' ? 'SPM' : ($level === 'ALEVEL' ? 'STPM' : $level);
+    $mapped = $medical ? $level : ($level === 'OLEVEL' ? 'SPM' : ($level === 'ALEVEL' ? 'STPM' : $level));
     $stmt = $pdo->prepare('SELECT * FROM kuinselect.iform_subjek WHERE level = :level AND aktif = 1 ORDER BY subjek_bm');
     $stmt->execute(array(':level' => $mapped));
-    return $stmt->fetchAll();
+    $rows = $stmt->fetchAll();
+    if (!$rows && $medical && in_array($level, array('OLEVEL', 'ALEVEL'), true)) { return frm_v2_academic_subject_options($pdo, $level); }
+    return $rows;
 }
 
-function frm_v2_academic_grades($pdo, $level, $year)
+function frm_v2_academic_grades($pdo, $level, $year, $medical = false)
 {
-    $mapped = $level === 'OLEVEL' ? 'SPM' : ($level === 'ALEVEL' ? 'STPM' : $level);
+    $mapped = $medical ? $level : ($level === 'OLEVEL' ? 'SPM' : ($level === 'ALEVEL' ? 'STPM' : $level));
     $sql = 'SELECT * FROM kuinselect.iform_gred WHERE level = :level AND aktif = 1';
     $params = array(':level' => $mapped);
     if ($level === 'SPM') {
@@ -88,7 +90,23 @@ function frm_v2_academic_grades($pdo, $level, $year)
     }
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
-    return $stmt->fetchAll();
+    $rows = $stmt->fetchAll();
+    if (!$rows && $medical && in_array($level, array('OLEVEL', 'ALEVEL'), true)) { return frm_v2_academic_grades($pdo, $level, $year); }
+    return $rows;
+}
+
+function frm_v2_academic_medical_certificate($application, $meta)
+{
+    return !empty($application['medical']) && in_array($meta['klasifikasi_medic'] ?? '', array('sek_lower', 'sek_higher'), true);
+}
+
+function frm_v2_academic_required_subjects($application, $level, $meta, $subjects)
+{
+    $codes = array_column($subjects, 'kodsubjek');
+    if ($level === 'SPM') { return $application['medical'] ? array('SUB194', 'SUB195', 'SUB193', 'SUB54', 'SUB50', 'SUB83') : array('SUB194', 'SUB195', 'SUB193', 'SUB175'); }
+    if ($application['medical'] && $level === 'STPM') { return array_intersect(array('SUB232', 'SUB236', 'SUB247', 'SUB237', 'SUB242', 'SUB234'), $codes); }
+    if ($level === 'STAM' || frm_v2_academic_medical_certificate($application, $meta)) { return $codes; }
+    return array();
 }
 
 function frm_v2_academic_overall_grades($level, $grades, $meta = array(), $medical = false)
@@ -142,7 +160,7 @@ function frm_v2_academic_validate($pdo, $application, $input, $scope = 'all')
     if ($data['schoolname'] === '' || strlen($data['schoolname']) > 255) { throw new InvalidArgumentException('Sila isi nama sekolah / institusi.'); }
     if (strlen($data['program']) > 255 || strlen($data['stream']) > 255) { throw new InvalidArgumentException('Maklumat program / bidang terlalu panjang.'); }
     $advanced = in_array($meta['klasifikasi'], array('ipt', 'int'), true) || in_array($meta['klasifikasi_medic'], array('dip', 'deg'), true);
-    if ($advanced && $data['program'] === '') { throw new InvalidArgumentException('Sila isi nama program pengajian.'); }
+    if ($advanced && !frm_v2_academic_medical_certificate($application, $meta) && $data['program'] === '') { throw new InvalidArgumentException('Sila isi nama program pengajian.'); }
     if (!$application['medical'] && $data['category'] !== 'INT') { $data['ipt_loc'] = 'M01'; }
     $stmt = $pdo->prepare('SELECT negara_id FROM kuinselect.negara WHERE negara_id = :country');
     $stmt->execute(array(':country' => $data['ipt_loc']));
@@ -152,7 +170,7 @@ function frm_v2_academic_validate($pdo, $application, $input, $scope = 'all')
     if (($data['level'] === 'STPM' || ($advanced && !in_array($data['level'], array('OLEVEL', 'ALEVEL'), true)) || ($application['medical'] && in_array($scoreType, array('C', 'P'), true))) && $data['cgpa'] === '') {
         throw new InvalidArgumentException('Sila isi PNGK / skor keseluruhan.');
     }
-    $grades = frm_v2_academic_grades($pdo, $data['level'], $data['year']);
+    $grades = frm_v2_academic_grades($pdo, $data['level'], $data['year'], $application['medical']);
     $overall = frm_v2_academic_overall_grades($data['level'], $grades, $meta, $application['medical']);
     if ($data['grade'] !== '' && !array_key_exists($data['grade'], $overall)) { throw new InvalidArgumentException('Keputusan keseluruhan tidak sah.'); }
     if (in_array($data['level'], array('SPM', 'STAM'), true) && $data['grade'] === '') { throw new InvalidArgumentException('Sila pilih keputusan keseluruhan.'); }
@@ -165,7 +183,8 @@ function frm_v2_academic_validate($pdo, $application, $input, $scope = 'all')
     if ($scope === 'qualification') { return $data; }
     $data['subjects'] = array();
     if ($scope !== 'semesters') {
-        $offered = array_column(frm_v2_academic_subject_options($pdo, $data['level']), 'kodsubjek');
+        $subjectOptions = frm_v2_academic_subject_options($pdo, $data['level'], $application['medical']);
+        $offered = array_column($subjectOptions, 'kodsubjek');
         $gradeValues = array_map('strval', array_column($grades, 'nilaigred'));
         $data['subjects'] = array();
         $rows = isset($input['subjects']) ? $input['subjects'] : array();
@@ -181,21 +200,8 @@ function frm_v2_academic_validate($pdo, $application, $input, $scope = 'all')
             } elseif (!in_array($grade, $gradeValues, true)) { throw new InvalidArgumentException('Gred mata pelajaran tidak sepadan dengan tahun / kelayakan.'); }
             $data['subjects'][$subject] = $grade;
         }
-        if ($data['level'] === 'SPM') {
-            $required = $application['medical'] ? array('SUB194', 'SUB195', 'SUB193', 'SUB54', 'SUB50', 'SUB83') : array('SUB194', 'SUB195', 'SUB193', 'SUB175');
-            foreach ($required as $subject) {
-                if (!isset($data['subjects'][$subject])) { throw new InvalidArgumentException('Sila lengkapkan gred mata pelajaran wajib.'); }
-            }
-        }
-        if ($data['level'] === 'STAM') {
-            foreach ($offered as $subject) {
-                if (!isset($data['subjects'][$subject])) { throw new InvalidArgumentException('Sila lengkapkan semua gred mata pelajaran STAM.'); }
-            }
-        }
-        if ($application['medical'] && $data['level'] === 'STPM') {
-            foreach (array_intersect(array('SUB232', 'SUB236', 'SUB247', 'SUB237', 'SUB242', 'SUB234'), $offered) as $subject) {
-                if (!isset($data['subjects'][$subject])) { throw new InvalidArgumentException('Sila lengkapkan keputusan mata pelajaran prauniversiti yang diwajibkan.'); }
-            }
+        foreach (frm_v2_academic_required_subjects($application, $data['level'], $meta, $subjectOptions) as $subject) {
+            if (!isset($data['subjects'][$subject])) { throw new InvalidArgumentException('Sila lengkapkan gred mata pelajaran wajib.'); }
         }
     }
     $data['semesters'] = array();
@@ -410,8 +416,8 @@ function frm_v2_academic_build_editor($pdo, $owner, $data, $request = null)
     }
     if (!isset($data['allowed_levels'][$editor['level']])) { $data['editor'] = null; return $data; }
     $data['meta'] = $data['allowed_levels'][$editor['level']];
-    $data['subjects'] = frm_v2_academic_subject_options($pdo, $editor['level']);
-    $data['grades'] = frm_v2_academic_grades($pdo, $editor['level'], $editor['year']);
+    $data['subjects'] = frm_v2_academic_subject_options($pdo, $editor['level'], $data['application']['medical']);
+    $data['grades'] = frm_v2_academic_grades($pdo, $editor['level'], $editor['year'], $data['application']['medical']);
     $data['overall_grades'] = frm_v2_academic_overall_grades($editor['level'], $data['grades'], $data['meta'], $data['application']['medical']);
     $data['fields'] = array();
     if ($editor['level'] === 'MATRIK') { $data['fields'] = $pdo->query("SELECT kodbidang, bidang_bm FROM kuinselect.iform_bidang WHERE level = 'MATRIK'")->fetchAll(); }
