@@ -6,9 +6,6 @@ if (!defined('FRM_V2')) {
 
 $pageTitle = isset($title) ? $title : 'Dashboard';
 $routeName = isset($route) ? $route : 'dashboard';
-$loginId = isset($login_id) ? $login_id : '';
-$idMohon = isset($id_mohon) ? $id_mohon : '';
-$applicantName = isset($applicant_name) ? $applicant_name : '';
 ?>
 <!DOCTYPE html>
 <html lang="<?php echo frm_v2_language() === 'en' ? 'en' : 'ms'; ?>">
@@ -29,13 +26,7 @@ $applicantName = isset($applicant_name) ? $applicant_name : '';
             <div><p class="dashboard-kicker"><?php echo frm_v2_language() === 'en' ? 'APPLICANT PORTAL' : 'PORTAL PEMOHON'; ?></p>
             <h1><?php echo frm_v2_language() === 'en' ? 'Your application' : 'Permohonan anda'; ?></h1>
             <p class="dashboard-subtitle"><?php echo frm_v2_language() === 'en' ? 'Manage your details and application here.' : 'Urus maklumat diri dan permohonan anda di sini.'; ?></p></div>
-            <a class="dashboard-logout" href="index.php?route=logout"><?php echo frm_v2_e(frm_v2_t('Logout')); ?> <span aria-hidden="true">↗</span></a>
         </div>
-        <section class="applicant-summary" aria-label="<?php echo frm_v2_e(frm_v2_t('Applicant Name')); ?>">
-            <div class="applicant-avatar" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 22v-2a8 8 0 0116 0v2"/></svg></div>
-            <div class="applicant-details"><span class="summary-label"><?php echo frm_v2_e(frm_v2_t('Applicant Name')); ?></span><strong><?php echo frm_v2_e($applicantName); ?></strong>
-            <dl class="applicant-identifiers"><div><dt><?php echo frm_v2_e(frm_v2_t('Application ID')); ?></dt><dd><?php echo frm_v2_e($idMohon); ?></dd></div><div><dt><?php echo frm_v2_e(frm_v2_t('Login ID')); ?></dt><dd><?php echo frm_v2_e($loginId); ?></dd></div></dl></div>
-        </section>
         <section aria-labelledby="application-sections">
             <p><a class="dashboard-logout" href="index.php?route=history"><span aria-hidden="true">↺</span> <?php echo frm_v2_language() === 'en' ? 'Application history' : 'Sejarah permohonan'; ?></a></p>
             <div class="dashboard-section-heading"><h2 id="application-sections"><?php echo frm_v2_language() === 'en' ? 'Application sections' : 'Bahagian permohonan'; ?></h2><span><?php echo frm_v2_language() === 'en' ? 'Select a section' : 'Pilih bahagian'; ?></span></div>

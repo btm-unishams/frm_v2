@@ -12,6 +12,11 @@ function frm_v2_login_handler($handler, $route)
         frm_v2_login_reset();
     }
 
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST' && frm_v2_is_logged_in()) {
+        frm_v2_response_redirect(!empty($_SESSION['pending_application']) ? 'index.php?route=intake' : 'index.php?route=dashboard');
+        return;
+    }
+
     $data = frm_v2_login_default_data($handler, $route);
 
     if (isset($_GET['newuser'])) {
@@ -25,8 +30,6 @@ function frm_v2_login_handler($handler, $route)
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $data = frm_v2_login_process_post($data);
-    } elseif (frm_v2_is_logged_in()) {
-        $data = frm_v2_login_load_profile($data);
     }
 
     frm_v2_response_view('auth/login', $data);
