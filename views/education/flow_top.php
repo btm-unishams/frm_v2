@@ -23,7 +23,7 @@ $options = function ($rows, $key, $label, $selected) use ($value) {
 </head>
 <body>
 <?php require FRM_V2_VIEWS_PATH . '/layouts/header.php'; ?>
-<main class="application-page academic-flow">
+<main class="application-page academic-flow<?php echo $detailPage ? ' academic-details' : ''; ?>">
     <div class="application-heading">
         <div><p class="academic-step"><?php echo $detailPage ? $text('LANGKAH 2 DARIPADA 2', 'STEP 2 OF 2') : $text('LANGKAH 1 DARIPADA 2', 'STEP 1 OF 2'); ?></p><h1><?php echo frm_v2_e(frm_v2_t('Education')); ?></h1><p><?php echo $detailPage ? $text('Lengkapkan maklumat kelayakan yang dipilih.', 'Complete the details of your selected qualifications.') : $text('Pilih kelayakan akademik yang anda miliki.', 'Select the academic qualifications you hold.'); ?></p></div>
         <a href="index.php?route=dashboard"><?php echo frm_v2_e(frm_v2_t('Dashboard')); ?></a>

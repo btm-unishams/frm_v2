@@ -17,9 +17,10 @@ if ($application) { ?>
         <?php foreach ($sections as $section) {
             $status = $section['status'];
             $statusLabels = array('empty' => $text('Belum diisi', 'Not started'), 'incomplete' => $text('Belum lengkap', 'Incomplete'), 'complete' => $text('Lengkap', 'Complete'));
+            $actionLabels = array('empty' => $text('Isi Maklumat', 'Enter Details'), 'incomplete' => $text('Lengkapkan Maklumat', 'Complete Details'), 'complete' => $text('Lihat / Kemaskini', 'View / Update'));
         ?>
         <details class="qualification-accordion" data-qualification="<?php echo frm_v2_e($section['item']['id']); ?>"<?php echo !empty($section['item']['error']) ? ' open' : ''; ?>>
-            <summary><span class="qualification-title"><?php echo frm_v2_e($section['meta'][$english ? 'tahapBI' : 'tahapBM']); ?></span><span class="qualification-status status-<?php echo $status; ?>"><?php echo $statusLabels[$status]; ?></span><span class="qualification-open"><?php echo $text('Lengkapkan Maklumat', 'Complete Details'); ?> <span aria-hidden="true">⌄</span></span></summary>
+            <summary><span class="qualification-title"><?php echo frm_v2_e($section['meta'][$english ? 'tahapBI' : 'tahapBM']); ?></span><span class="qualification-status status-<?php echo $status; ?>"><?php echo $statusLabels[$status]; ?></span><span class="qualification-open"><?php echo $actionLabels[$status]; ?> <svg class="qualification-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></summary>
             <?php if (!empty($section['item']['error'])) { ?><p class="qualification-error" role="alert"><?php echo frm_v2_e($section['item']['error']); ?></p><?php } ?>
             <?php $renderQualification($section); ?>
         </details>
@@ -28,7 +29,27 @@ if ($application) { ?>
         <?php if ($editable && count($sections) === count($selection['items'])) { ?><div class="application-footer academic-footer"><button type="submit" name="saveDetails" value="1"><?php echo $text('Simpan', 'Save'); ?></button><button type="submit" name="saveAndNext" value="1"><?php echo frm_v2_e(frm_v2_t('Next')); ?> &rarr;</button></div><?php } ?>
     </form>
     <script>
+    document.getElementById('academic-details-form').addEventListener('submit', function (event) {
+        var button = event.submitter;
+        if (!button || button.name !== 'refreshGrades') { return; }
+        var section = button.closest('[data-qualification]');
+        var year = section.querySelector('input[name$="[year]"]');
+        var gradesEntered = Array.from(section.querySelectorAll('[name$="[gred]"]')).some(function (field) { return field.value !== ''; });
+        if (year.value !== button.dataset.gradeYear && gradesEntered && !confirm(<?php echo json_encode($text('Menukar tahun boleh mengubah senarai gred. Maklumat yang diisi dikekalkan, tetapi semak semula gred mata pelajaran selepas dimuatkan. Muatkan gred untuk tahun baharu?', 'Changing the year may change the available grades. Entered details will be retained, but please review the subject grades afterwards. Load grades for the new year?')); ?>)) {
+            event.preventDefault();
+        }
+    });
     document.querySelectorAll('[data-qualification]').forEach(function (section) {
+        section.addEventListener('click', function (event) {
+            var button = event.target.closest('.academic-remove');
+            if (!button) { return; }
+            var row = button.closest('.academic-result-row');
+            var filled = Array.from(row.querySelectorAll('input, select')).some(function (field) { return field.value !== ''; });
+            if (filled && !confirm(<?php echo json_encode($text('Buang baris keputusan ini? Perubahan berkuat kuasa selepas disimpan.', 'Remove this result row? The change takes effect when saved.')); ?>)) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+            }
+        }, true);
         section.addEventListener('toggle', function () {
             if (!section.open) { return; }
             document.querySelectorAll('[data-qualification]').forEach(function (other) { if (other !== section) { other.open = false; } });

@@ -83,3 +83,67 @@
     .qualification-title { flex-basis: calc(100% - 120px); }
     .qualification-open { flex-basis: 100%; }
 }
+
+/* Detail-page polish; qualification selection and backend behaviour stay unchanged. */
+.academic-details { --detail-gap: 16px; }
+.academic-details .application-heading { margin-bottom: 16px; }
+.academic-details .application-heading h1 { font-size: 28px; line-height: 1.3; }
+.academic-details .application-heading p:not(.academic-step) { font-size: 16px; line-height: 1.6; }
+.academic-details .academic-step { font-size: 12px !important; }
+.academic-details .application-heading > a { font-size: 14px; }
+.academic-details .change-qualifications { display: inline-flex; align-items: center; min-height: 40px; margin: 0 0 8px; font-size: 16px; line-height: 1.5; border-radius: 4px; }
+.academic-details #academic-details-form { margin-top: 0; min-width: 0; }
+.academic-details .application-help { font-size: 14px; line-height: 1.6; color: #62596e; margin: 8px 0 16px; }
+.academic-details .qualification-accordion { border-color: #e7e1ed; }
+.academic-details .qualification-accordion summary { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(176px, auto); gap: 16px; padding: 16px 8px; border-radius: 6px; min-height: 64px; }
+.academic-details .qualification-accordion summary:hover { background: #faf8fd; }
+.academic-details .qualification-accordion summary:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; background: #faf8fd; }
+.academic-details .qualification-title { min-width: 0; overflow-wrap: anywhere; font-size: 18px; line-height: 1.4; }
+.academic-details .qualification-status { font-size: 13px; font-weight: 600; padding: 5px 12px; line-height: 1.5; text-align: center; }
+.academic-details .status-empty { background: #f0eef3; color: #57505f; }
+.academic-details .status-incomplete { background: #fff2db; color: #805007; }
+.academic-details .status-complete { background: #e9f4ec; color: #24653b; }
+.academic-details .qualification-open { display: inline-flex; justify-content: flex-end; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; }
+.academic-details .qualification-chevron { flex-shrink: 0; transition: transform .15s ease; }
+.academic-details .qualification-accordion[open] .qualification-chevron { transform: rotate(180deg); }
+.academic-details .qualification-accordion .academic-editor { padding: 8px 8px 24px; }
+.academic-details .academic-section-title { font-size: 18px; line-height: 1.4; margin: 8px 0 16px; font-weight: 600; }
+.academic-details .academic-results-heading { padding-top: 24px; margin-top: 24px; border-top: 1px solid #e7e1ed; }
+.academic-details .academic-fields { gap: 24px; margin-top: 0; }
+.academic-details .academic-fields > div { min-width: 0; }
+.academic-details .academic-fields label { font-size: 15px; font-weight: 600; margin-bottom: 8px; line-height: 1.5; }
+.academic-details .academic-fields input, .academic-details .academic-fields select { font-size: 16px; min-height: 48px; max-width: 100%; }
+.academic-details .refresh-grades { margin-top: 8px; min-height: 40px; padding: 8px 12px; font-size: 14px; white-space: normal; text-align: left; }
+.academic-details .academic-results { margin-top: 16px; }
+.academic-details .academic-results h3 { font-size: 16px; font-weight: 600; margin: 0 0 12px; }
+.academic-details .academic-result-row { grid-template-columns: minmax(0, 1fr) minmax(120px, 160px) 88px; gap: 12px; margin-bottom: 12px; align-items: stretch; }
+.academic-details .academic-result-row input, .academic-details .academic-result-row select { min-height: 48px; height: 48px; font-size: 16px; }
+.academic-details .academic-result-row .academic-remove { min-height: 48px; font-size: 14px; color: #97404f; background: white; border-color: #e4dce9; padding: 8px 12px; }
+.academic-details .academic-result-row .academic-remove:hover { color: #852b3b; background: #fff4f5; border-color: #d7afba; }
+.academic-details .academic-add:not(.refresh-grades) { font-size: 14px; min-height: 44px; padding: 8px 16px; }
+.academic-details .academic-footer { gap: 16px; margin-top: 24px; padding-top: 24px; }
+.academic-details .academic-footer button { min-height: 48px; min-width: 136px; padding: 10px 24px; font-size: 16px; font-weight: 600; }
+.academic-details .academic-footer button:first-child { border-color: #bba4d8; background: white; color: var(--link); }
+.academic-details .academic-footer button:first-child:hover { background: #f6f1fc; border-color: var(--link); }
+.academic-details .academic-footer button:last-child:hover { background: var(--link); }
+.academic-details button:disabled { opacity: .5; cursor: not-allowed; }
+.academic-details button:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
+@media (max-width: 760px) {
+    .academic-details .qualification-accordion summary { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; }
+    .academic-details .qualification-open { grid-column: 1 / -1; justify-content: flex-start; }
+    .academic-details .qualification-title { font-size: 17px; }
+}
+@media (max-width: 650px) {
+    .academic-details .application-heading h1 { font-size: 25px; }
+    .academic-details .academic-fields { grid-template-columns: 1fr; gap: 20px; }
+    .academic-details .qualification-accordion .academic-editor { padding-left: 0; padding-right: 0; }
+    .academic-details .academic-result-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid #eee9f2; }
+    .academic-details .academic-result-row > :first-child { grid-column: 1 / -1; }
+    .academic-details .academic-result-row > :nth-child(2) { grid-column: 1; }
+    .academic-details .academic-result-row button { grid-column: 2; grid-row: 2; min-width: 80px; }
+    .academic-details .academic-footer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .academic-details .academic-footer button { min-width: 0; width: 100%; padding-left: 12px; padding-right: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .academic-details .qualification-chevron { transition: none; }
+}
