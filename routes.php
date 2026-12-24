@@ -83,7 +83,7 @@ function frm_v2_routes()
         ),
         'education' => array(
             'title' => 'Education',
-            'handler' => 'frm_v2_education_handler',
+            'handler' => 'frm_v2_education_flow_handler',
             'auth' => true,
             'old_pages' => array('edu_norm', 'edu_med', 'rslt_sem')
         ),

@@ -362,16 +362,20 @@ function frm_v2_education_handler($handler, $route)
     frm_v2_response_view('education/index', $data);
 }
 
-function frm_v2_academic_build_editor($pdo, $owner, $data)
+function frm_v2_academic_build_editor($pdo, $owner, $data, $request = null)
 {
+    $editorQuery = $request === null ? $_GET : $request['get'];
+    $editorPost = $request === null ? $_POST : $request['post'];
+    $editorMethod = $request === null ? $_SERVER['REQUEST_METHOD'] : $request['method'];
+
     $data['records'] = frm_v2_academic_records($pdo, $owner);
     $data['levels'] = frm_v2_academic_levels($pdo);
     $data['allowed_levels'] = frm_v2_academic_allowed_levels($data['application'], $data['category'], $data['levels']);
     $data['countries'] = $pdo->query('SELECT negara_id, negara_nama FROM kuinselect.negara ORDER BY negara_nama')->fetchAll();
-    $code = frm_v2_academic_text($_GET, 'edit');
+    $code = frm_v2_academic_text($editorQuery, 'edit');
     $editor = null;
     foreach ($data['records'] as $record) {
-        $autoLoad = $code === '' && !isset($_GET['add']) &&
+        $autoLoad = $code === '' && !isset($editorQuery['add']) &&
             ((in_array($data['category'], array('SPM', 'STPM', 'STAM'), true) && $record['level'] === $data['category']) ||
              ($data['application']['medical'] && isset($data['allowed_levels'][$record['level']])));
         if (($code !== '' && $record['kod_edu'] === $code) || $autoLoad) { $editor = $record; break; }
@@ -387,14 +391,14 @@ function frm_v2_academic_build_editor($pdo, $owner, $data)
     } else {
         $editor = array('kod_edu' => '', 'level' => (string) array_key_first($data['allowed_levels']), 'year' => date('Y'), 'schoolname' => '', 'program' => '', 'grade' => '', 'cgpa' => '', 'stream' => '', 'ipt_loc' => 'M01', 'subjects' => array(), 'semesters' => array());
     }
-    if (isset($_GET['level']) && is_string($_GET['level']) && isset($data['allowed_levels'][$_GET['level']])) { $editor['level'] = $_GET['level']; }
-    if (isset($_GET['year']) && is_string($_GET['year']) && preg_match('/^\d{4}$/', $_GET['year'])) { $editor['year'] = $_GET['year']; }
-    if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['deleteQualification']) && !isset($_POST['continueAcademic'])) {
+    if (isset($editorQuery['level']) && is_string($editorQuery['level']) && isset($data['allowed_levels'][$editorQuery['level']])) { $editor['level'] = $editorQuery['level']; }
+    if (isset($editorQuery['year']) && is_string($editorQuery['year']) && preg_match('/^\d{4}$/', $editorQuery['year'])) { $editor['year'] = $editorQuery['year']; }
+    if ($editorMethod === 'POST' && !isset($editorPost['deleteQualification']) && !isset($editorPost['continueAcademic'])) {
         foreach (array('kod_edu', 'level', 'year', 'schoolname', 'program', 'grade', 'cgpa', 'stream', 'ipt_loc') as $key) {
-            if (isset($_POST[$key]) && is_string($_POST[$key])) { $editor[$key] = $_POST[$key]; }
+            if (isset($editorPost[$key]) && is_string($editorPost[$key])) { $editor[$key] = $editorPost[$key]; }
         }
         foreach (array('subjects', 'semesters') as $key) {
-            if (isset($_POST[$key]) && is_array($_POST[$key])) { $editor[$key] = array_values(array_filter($_POST[$key], 'is_array')); }
+            if (isset($editorPost[$key]) && is_array($editorPost[$key])) { $editor[$key] = array_values(array_filter($editorPost[$key], 'is_array')); }
         }
     }
     if (!isset($data['allowed_levels'][$editor['level']])) { $data['editor'] = null; return $data; }

@@ -113,7 +113,36 @@ implemented features below are not a claim that production testing has passed.
   browser interactions and deployment remain unverified. No live applicant data
   was changed, and no commit, push or deployment was performed for this module.
 
-## Initial documentation verification
+## Academic qualification selection and details redesign
+
+- The education entry page now identifies qualifications only: always-visible
+  SPM/SPM(V), STPM and STAM checkboxes, plus a reference-backed qualification
+  dropdown with Add/Remove actions. Existing nationality/medical availability is
+  retained; no new mandatory-SPM admission rule was introduced.
+- The details page contains only the selected qualifications, ordered SPM, STPM,
+  STAM, then other qualifications in the selected order. It uses collapsible sections
+  and the extracted existing academic form, rather than a replacement save engine.
+- Existing validation and save functions, grade schemes, subject/semester results,
+  ownership checks and next-step routing remain in use. The existing editor helper
+  now also accepts an isolated request context for each accordion section.
+- Labels Not started / Incomplete / Complete derive from saved data and real
+  validation. A valid section can save independently while an incomplete section
+  remains a session draft; Next requires all selected sections to be saved and valid.
+- Selection and unsaved drafts are scoped by applicant and application in the PHP
+  session. Saved database records seed the choices when a new session starts.
+  Unsaved choices/drafts are not durable across logout or session expiry.
+- Removing a selection does not delete any academic rows. Saved records can be
+  selected again without duplication. Multiple records of the same qualification
+  type remain supported, with confirmation before adding another instance.
+- No database structure changes were made. Browser language switching preserves
+  the selection/details step through the existing `step` navigation parameter.
+- Eight new workflow regression groups cover persistence, duplicate handling,
+  non-destructive deselection, validation-based statuses, incremental saves, grade
+  refresh, scoped accordion fields, bilingual rendering, and invalid submissions.
+  The fourteen existing academic backend groups continue to pass.
+- Live browser interactions and the actual MySQL database remain unverified.
+
+## Original documentation review
 
 Git status, remote configuration, tracked files, commit history, and relevant
 source files were inspected. No application execution, PHP lint, database writes,

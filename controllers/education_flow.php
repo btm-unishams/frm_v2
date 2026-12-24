@@ -1,0 +1,220 @@
+<?php
+if (!defined('FRM_V2')) { http_response_code(403); exit('Forbidden'); }
+
+function frm_v2_academic_level_categories($application, $levels)
+{
+    $map = array();
+    foreach (frm_v2_academic_categories($application) as $category => $label) {
+        foreach (frm_v2_academic_allowed_levels($application, $category, $levels) as $code => $meta) { $map[$code] = $category; }
+    }
+    return $map;
+}
+
+function frm_v2_academic_flow_state($pdo, $owner, $siri, $application)
+{
+    if (!isset($_SESSION['academic_flow'][$owner][$siri])) {
+        $map = frm_v2_academic_level_categories($application, frm_v2_academic_levels($pdo));
+        $items = array(); $exams = array();
+        foreach (frm_v2_academic_records($pdo, $owner) as $record) {
+            $level = $record['level'];
+            if (!isset($map[$level])) { continue; }
+            if (in_array($level, array('SPM', 'STPM', 'STAM'), true)) {
+                if (isset($exams[$level])) { continue; }
+                $exams[$level] = true;
+            }
+            $items[] = array('id' => 'r' . bin2hex(random_bytes(8)), 'level' => $level, 'code' => $record['kod_edu'], 'draft' => null);
+        }
+        usort($items, function ($a, $b) {
+            $ranks = array('SPM' => 0, 'STPM' => 1, 'STAM' => 2);
+            return ($ranks[$a['level']] ?? 3) <=> ($ranks[$b['level']] ?? 3);
+        });
+        $_SESSION['academic_flow'][$owner][$siri] = array('items' => $items, 'removed_saved' => 0);
+    }
+    return $_SESSION['academic_flow'][$owner][$siri];
+}
+
+function frm_v2_academic_flow_selection($pdo, $owner, $application, $state, $input)
+{
+    $map = frm_v2_academic_level_categories($application, frm_v2_academic_levels($pdo));
+    $previous = array_column($state['items'], null, 'id');
+    $records = frm_v2_academic_records($pdo, $owner);
+    $exams = isset($input['exams']) ? $input['exams'] : array();
+    $higher = isset($input['higher']) ? $input['higher'] : array();
+    if (!is_array($exams) || !is_array($higher) || count($higher) > 20) { throw new InvalidArgumentException('Pilihan kelayakan tidak sah.'); }
+    $items = array(); $usedCodes = array(); $usedIds = array(); $counts = array();
+    $make = function ($level, $id = '', $repeat = false) use ($map, $previous, $records, &$usedCodes, &$usedIds, &$counts) {
+        if (!is_string($level) || !isset($map[$level])) { throw new InvalidArgumentException('Kelayakan tidak tersedia untuk permohonan ini.'); }
+        if ($id !== '' && (!is_string($id) || !preg_match('/^[a-zA-Z0-9_-]{1,80}$/', $id))) { throw new InvalidArgumentException('Pilihan kelayakan tidak sah.'); }
+        $item = isset($previous[$id]) ? $previous[$id] : null;
+        if ($item && $item['level'] !== $level) { throw new InvalidArgumentException('Sila tambah kelayakan sebagai pilihan baharu.'); }
+        if (!$item) {
+            $item = array('id' => 'n' . bin2hex(random_bytes(8)), 'level' => $level, 'code' => '', 'draft' => null);
+            foreach ($records as $record) {
+                if ($record['level'] === $level && !isset($usedCodes[$record['kod_edu']])) { $item['code'] = $record['kod_edu']; break; }
+            }
+        }
+        if (isset($usedIds[$item['id']]) || ($item['code'] !== '' && isset($usedCodes[$item['code']]))) { throw new InvalidArgumentException('Pilihan yang sama telah ditambah.'); }
+        if (isset($counts[$level]) && $item['code'] === '' && !$repeat) { throw new InvalidArgumentException('Sahkan jika anda mempunyai satu lagi rekod bagi kelayakan yang sama.'); }
+        $usedIds[$item['id']] = true;
+        if ($item['code'] !== '') { $usedCodes[$item['code']] = true; }
+        $counts[$level] = ($counts[$level] ?? 0) + 1;
+        return $item;
+    };
+    foreach ($exams as $level) { if (!is_string($level) || !in_array($level, array('SPM', 'STPM', 'STAM'), true)) { throw new InvalidArgumentException('Peperiksaan tidak sah.'); } }
+    foreach (array('SPM', 'STPM', 'STAM') as $level) {
+        if (!in_array($level, $exams, true)) { continue; }
+        $id = '';
+        foreach ($state['items'] as $old) { if ($old['level'] === $level) { $id = $old['id']; break; } }
+        $items[] = $make($level, $id);
+    }
+    foreach ($higher as $row) {
+        if (!is_array($row)) { throw new InvalidArgumentException('Pilihan kelayakan tidak sah.'); }
+        $level = frm_v2_academic_text($row, 'level');
+        if (in_array($level, array('SPM', 'STPM', 'STAM'), true)) { throw new InvalidArgumentException('Gunakan pilihan peperiksaan di atas.'); }
+        $items[] = $make($level, frm_v2_academic_text($row, 'id'), frm_v2_academic_text($row, 'repeat') === '1');
+    }
+    if (!$items) { throw new InvalidArgumentException('Sila pilih sekurang-kurangnya satu kelayakan akademik.'); }
+    $removed = 0;
+    foreach ($records as $record) { if (!isset($usedCodes[$record['kod_edu']])) { $removed++; } }
+    return array('items' => $items, 'removed_saved' => $removed);
+}
+
+function frm_v2_academic_flow_payload($pdo, $owner, $application, $item)
+{
+    $map = frm_v2_academic_level_categories($application, frm_v2_academic_levels($pdo));
+    if (!isset($map[$item['level']])) { throw new InvalidArgumentException('Kelayakan tidak lagi tersedia.'); }
+    $payload = array('kod_edu' => $item['code'], 'category' => $map[$item['level']], 'level' => $item['level']);
+    if ($item['code'] !== '') {
+        foreach (frm_v2_academic_records($pdo, $owner) as $record) {
+            if ($record['kod_edu'] === $item['code']) { return array_merge($record, frm_v2_academic_children($pdo, $owner, $item['code']), $payload); }
+        }
+        throw new InvalidArgumentException('Rekod akademik tidak ditemui.');
+    }
+    return $payload;
+}
+
+function frm_v2_academic_flow_status($pdo, $owner, $application, $item)
+{
+    if ($item['draft'] !== null) {
+        if ($item['code'] !== '') {
+            try {
+                $saved = frm_v2_academic_validate($pdo, $application, frm_v2_academic_flow_payload($pdo, $owner, $application, $item));
+                $draft = $item['draft'];
+                $draft['category'] = $saved['category'];
+                if (frm_v2_academic_validate($pdo, $application, $draft) == $saved) { return 'complete'; }
+            } catch (InvalidArgumentException $e) { }
+        } else {
+            $meaningful = false;
+            foreach (array('schoolname', 'program', 'grade', 'cgpa', 'stream') as $key) {
+                if (isset($item['draft'][$key]) && $item['draft'][$key] !== '') { $meaningful = true; }
+            }
+            if (isset($item['draft']['year']) && $item['draft']['year'] !== '' && $item['draft']['year'] !== date('Y')) { $meaningful = true; }
+            foreach (($item['draft']['subjects'] ?? array()) as $row) { if (is_array($row) && !empty($row['gred'])) { $meaningful = true; } }
+            foreach (($item['draft']['semesters'] ?? array()) as $row) { if (is_array($row) && (!empty($row['sem']) || !empty($row['gpa']))) { $meaningful = true; } }
+            if (!$meaningful) { return 'empty'; }
+        }
+        return 'incomplete';
+    }
+    if ($item['code'] === '') { return 'empty'; }
+    try { frm_v2_academic_validate($pdo, $application, frm_v2_academic_flow_payload($pdo, $owner, $application, $item)); }
+    catch (InvalidArgumentException $e) { return 'incomplete'; }
+    return 'complete';
+}
+
+function frm_v2_academic_flow_post($state, $posted)
+{
+    if (!is_array($posted) || count($posted) !== count($state['items'])) { throw new InvalidArgumentException('Borang tidak lengkap diterima. Sila muat semula halaman.'); }
+    $known = array_column($state['items'], null, 'id');
+    foreach ($posted as $id => $row) {
+        if (!isset($known[$id]) || !is_array($row)) { throw new InvalidArgumentException('Bahagian kelayakan tidak sah.'); }
+    }
+    foreach ($state['items'] as &$item) {
+        $row = $posted[$item['id']];
+        // The saved selection, rather than hidden fields, determines record identity.
+        $row['kod_edu'] = $item['code'];
+        $row['level'] = $item['level'];
+        $item['draft'] = $row;
+    }
+    unset($item);
+    return $state;
+}
+
+function frm_v2_education_flow_handler($handler, $route)
+{
+    $owner = $_SESSION['id_mohon'];
+    $siri = $_SESSION['siri_mohon'] ?? '';
+    $data = array('error' => '', 'application' => null, 'selection' => array('items' => array()), 'sections' => array(), 'levels' => array(), 'map' => array(), 'editable' => false);
+    $step = 'selection';
+    $state = array('items' => array());
+    try {
+        $step = frm_v2_academic_text($_GET, 'step', 'selection') === 'details' ? 'details' : 'selection';
+        $pdo = frm_v2_pdo('kuin_app');
+        if ($siri === '' || substr($siri, 0, 3) === 'NEW') { frm_v2_response_redirect('index.php?route=intake'); }
+        $application = frm_v2_academic_context($pdo, $owner, $siri);
+        $data['application'] = $application;
+        $data['editable'] = frm_v2_academic_editable($pdo, $application);
+        $data['levels'] = frm_v2_academic_levels($pdo);
+        $data['map'] = frm_v2_academic_level_categories($application, $data['levels']);
+        $state = frm_v2_academic_flow_state($pdo, $owner, $siri, $application);
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            if (!frm_v2_csrf_verify()) { throw new InvalidArgumentException(frm_v2_t('Invalid request token. Please try again.')); }
+            if (frm_v2_academic_text($_POST, 'siri_mohon') !== $siri) { throw new InvalidArgumentException('Sesi permohonan telah berubah. Sila muat semula halaman.'); }
+            if (isset($_POST['selectQualifications'])) {
+                $state = frm_v2_academic_flow_selection($pdo, $owner, $application, $state, $_POST);
+                $_SESSION['academic_flow'][$owner][$siri] = $state;
+                frm_v2_response_redirect('index.php?route=education&step=details');
+            }
+            $step = 'details';
+            if (!$state['items']) { throw new InvalidArgumentException('Sila pilih kelayakan terlebih dahulu.'); }
+            if (frm_v2_academic_text($_POST, 'formComplete') !== '1') { throw new InvalidArgumentException('Borang tidak lengkap diterima. Sila kurangkan bilangan medan atau muat semula halaman.'); }
+            $state = frm_v2_academic_flow_post($state, $_POST['qualifications'] ?? null);
+            $_SESSION['academic_flow'][$owner][$siri] = $state;
+            if (!isset($_POST['refreshGrades'])) {
+                if (!$data['editable']) { throw new InvalidArgumentException('Permohonan ini tidak dibuka untuk kemas kini.'); }
+                foreach ($state['items'] as &$item) {
+                    $item['draft']['category'] = $data['map'][$item['level']];
+                    try {
+                        $item['code'] = frm_v2_academic_save($owner, $siri, $item['draft']);
+                        $item['draft'] = null;
+                        unset($item['error']);
+                    } catch (InvalidArgumentException $e) { $item['error'] = $e->getMessage(); }
+                    finally { $_SESSION['academic_flow'][$owner][$siri] = $state; }
+                }
+                unset($item);
+            }
+            $_SESSION['academic_flow'][$owner][$siri] = $state;
+            if (isset($_POST['saveAndNext'])) {
+                foreach ($state['items'] as $item) {
+                    if (frm_v2_academic_flow_status($pdo, $owner, $application, $item) !== 'complete') { throw new InvalidArgumentException('Lengkapkan dan simpan semua kelayakan yang dipilih sebelum meneruskan.'); }
+                }
+                frm_v2_academic_check_next($pdo, $owner, $application);
+                frm_v2_response_redirect('index.php?route=language');
+            }
+            frm_v2_response_redirect('index.php?route=education&step=details&saved=' . (isset($_POST['refreshGrades']) ? 'draft' : '1'));
+        }
+    } catch (InvalidArgumentException $e) { $data['error'] = $e->getMessage(); }
+    catch (Exception $e) {
+        frm_v2_log_error('Academic workflow failed.', array('id_mohon' => $owner, 'error' => $e->getMessage()));
+        $data['error'] = 'Maklumat akademik tidak dapat dimuatkan atau disimpan. Sila cuba lagi.';
+    }
+    if ($data['application']) {
+        $data['selection'] = $_SESSION['academic_flow'][$owner][$siri] ?? $state;
+        if (!$data['selection']['items']) { $step = 'selection'; }
+        if ($step === 'details') {
+            try {
+                foreach ($data['selection']['items'] as $item) {
+                    $category = $data['map'][$item['level']];
+                    $query = array('cert' => $category, 'level' => $item['level'], 'add' => '1');
+                    if ($item['code'] !== '') { $query['edit'] = $item['code']; }
+                    $section = frm_v2_academic_build_editor($pdo, $owner, array('application' => $application, 'category' => $category,
+                        'categories' => frm_v2_academic_categories($application), 'editable' => $data['editable']),
+                        array('get' => $query, 'post' => $item['draft'] ?? array(), 'method' => $item['draft'] === null ? 'GET' : 'POST'));
+                    $section['item'] = $item;
+                    $section['status'] = frm_v2_academic_flow_status($pdo, $owner, $application, $item);
+                    $data['sections'][] = $section;
+                }
+            } catch (Exception $e) { $data['error'] = 'Butiran kelayakan tidak dapat dimuatkan. Sila semak semula pilihan anda.'; }
+        }
+    }
+    frm_v2_response_view('education/' . $step, $data);
+}
