@@ -8,3 +8,4 @@
         <?php } ?>
     </nav>
 </div></header>
+<?php require FRM_V2_VIEWS_PATH . '/layouts/applicant-context.php'; ?>
