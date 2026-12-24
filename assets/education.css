@@ -208,10 +208,13 @@
 .academic-result-details > summary::-webkit-details-marker { display: none; }
 .academic-result-details > summary:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
 .result-count { font-weight: normal; color: var(--muted); }
-.result-chevron { margin-left: auto; color: var(--link); }
+.result-chevron { margin-left: 4px; flex-shrink: 0; color: var(--link); }
 .academic-result-details[open] .result-chevron { transform: rotate(180deg); }
 .academic-result-content { padding-top: 16px; }
 .result-add-button { margin-top: 12px; }
+.subject-results-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.academic-details .subject-results-heading h3 { margin: 0; }
+.subject-results-heading button { flex-shrink: 0; }
 .subject-picker-dialog { width: min(620px, calc(100% - 24px)); max-height: 80vh; padding: 24px; border: 1px solid var(--border); border-radius: 14px; color: var(--text); background: white; }
 .subject-picker-dialog::backdrop { background: rgba(45,28,65,.4); }
 .subject-picker-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
