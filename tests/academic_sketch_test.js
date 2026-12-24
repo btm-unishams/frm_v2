@@ -92,7 +92,12 @@ console.log('PASS: choosing search result creates a correctly scoped row and foc
 
 window.academicSubjectPicker.open(panels[0], template, rows, () => index++);
 search.value = 'matematik'; search.fire('input');
-assert.equal(list.children.length, 0, 'Saved subject was offered for duplicate addition.');
+assert.equal(list.children.length, 1, 'Saved subject was incorrectly hidden from search.');
+assert.ok(list.children[0].textContent.includes('Sudah ditambah'));
+list.children[0].fire('click');
+assert.equal(rows.children.length, 3, 'Choosing a saved subject created a duplicate.');
+assert.equal(document.activeElement, saved.grade);
+window.academicSubjectPicker.open(panels[0], template, rows, () => index++);
 search.value = 'arab'; search.fire('input'); list.children[0].fire('click');
 assert.equal(rows.children.length, 3, 'Pending subject duplicated.');
-console.log('PASS: saved subjects are excluded and pending rows reused on repeated search');
+console.log('PASS: saved search results identify existing rows and focus grade without duplicates');

@@ -67,6 +67,7 @@
         counter.textContent = matches.length ? matches.length + (english ? ' subjects found' : ' mata pelajaran ditemui') : (english ? 'No matching subjects.' : 'Tiada mata pelajaran sepadan.');
         matches.forEach(function (option) {
             var button = document.createElement('button'); button.type = 'button'; button.textContent = option.text;
+            if (option.saved) { button.textContent += english ? ' — Already added · Update grade' : ' — Sudah ditambah · Kemaskini gred'; }
             button.addEventListener('click', function () { choose(option); });
             list.append(button);
         });
@@ -80,12 +81,12 @@
             current = { template: template, rows: rows, nextIndex: nextIndex, options: Array.from(source.options).filter(function (option) {
                 return option.value && !used.includes(option.value);
             }).map(function (option) { return { value: option.value, text: option.textContent }; }) };
-            // Compulsory/pending rows can be found through search without adding duplicates.
+            // Existing subjects remain searchable; choosing one focuses its grade.
             rows.querySelectorAll('[data-subject-row]').forEach(function (row) {
                 var code = row.querySelector('[name$="[subjek]"]');
                 var saved = row.querySelector('[name$="[id_daftar]"]');
                 var label = row.querySelector('.subject-name > span');
-                if (code.value && !saved && label) { current.options.push({ value: code.value, text: label.textContent, existingRow: row }); }
+                if (code.value && label) { current.options.push({ value: code.value, text: label.textContent, existingRow: row, saved: !!saved }); }
             });
             search.value = '';
             results();

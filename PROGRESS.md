@@ -175,8 +175,8 @@ implemented features below are not a claim that production testing has passed.
   collapsed behind a clickable heading that shows the number of saved subjects.
   Higher qualifications show semester results in place of the subject list.
 - Add Subject opens a text-search picker using the existing reference choices.
-  Saved subjects are excluded; searching a pending compulsory subject focuses its
-  existing grade row instead of creating a duplicate. Selected subjects are added
+  Saved subjects appear with an Already added label; choosing an existing or pending
+  compulsory subject focuses its grade row instead of creating a duplicate. New subjects are added
   to the existing row form, preserving the independent Add/Update/Delete actions.
 - Switching qualification panels only changes visibility. Existing row identities,
   input values, ownership checks, grade mapping, save functions and validations
