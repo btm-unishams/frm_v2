@@ -9,25 +9,27 @@ $renderQualification = function ($section) use ($text, $value, $options, $englis
 };
 if ($application) { ?>
     <a class="change-qualifications" href="index.php?route=education">&larr; <?php echo $text('Ubah Pilihan Kelayakan', 'Change Qualification Selection'); ?></a>
-    <?php if (isset($_GET['saved'])) { ?><p class="application-alert" role="status"><?php echo $_GET['saved'] === 'draft' ? $text('Senarai gred dikemas kini. Maklumat yang belum disimpan dikekalkan dalam sesi ini.', 'Grade lists updated. Unsaved details are retained in this session.') : $text('Maklumat yang lengkap telah disimpan. Semak status setiap kelayakan di bawah.', 'Completed information has been saved. Check each qualification status below.'); ?></p><?php } ?>
+    <?php if (isset($_GET['saved'])) { ?><p class="application-alert" role="status"><?php echo $_GET['saved'] === 'draft' ? $text('Senarai gred dikemas kini. Maklumat yang belum disimpan dikekalkan dalam sesi ini.', 'Grade lists updated. Unsaved details are retained in this session.') : $text('Tindakan telah diproses. Semak status dan mesej pada seksyen berkaitan.', 'Action processed. Check the status and messages in the relevant section.'); ?></p><?php } ?>
     <?php if (!empty($selection['removed_saved'])) { ?><p class="application-help"><?php echo $text('Rekod bagi kelayakan yang tidak dipilih masih dikekalkan.', 'Records for unselected qualifications are retained.'); ?></p><?php } ?>
     <form method="post" action="index.php?route=education&amp;step=details" id="academic-details-form" novalidate>
         <?php echo frm_v2_csrf_field(); ?>
         <input type="hidden" name="siri_mohon" value="<?php echo frm_v2_e($application['sirimohon']); ?>">
-        <?php foreach ($sections as $section) {
+        <?php $openedError = false; foreach ($sections as $section) {
             $status = $section['status'];
             $statusLabels = array('empty' => $text('Belum diisi', 'Not started'), 'incomplete' => $text('Belum lengkap', 'Incomplete'), 'complete' => $text('Lengkap', 'Complete'));
             $actionLabels = array('empty' => $text('Isi Maklumat', 'Enter Details'), 'incomplete' => $text('Lengkapkan Maklumat', 'Complete Details'), 'complete' => $text('Lihat / Kemaskini', 'View / Update'));
+            $openError = !$openedError && (!empty($section['item']['error']) || !empty($section['item']['open']));
+            if ($openError) { $openedError = true; }
         ?>
-        <details class="qualification-accordion" data-qualification="<?php echo frm_v2_e($section['item']['id']); ?>"<?php echo !empty($section['item']['error']) ? ' open' : ''; ?>>
+        <details class="qualification-accordion" data-qualification="<?php echo frm_v2_e($section['item']['id']); ?>" data-active-panel="<?php echo frm_v2_e($section['item']['active_panel'] ?? 'qualification'); ?>" data-validation-error="<?php echo frm_v2_e($section['item']['error'] ?? ''); ?>"<?php echo $openError ? ' open' : ''; ?>>
             <summary><span class="qualification-title"><?php echo frm_v2_e($section['meta'][$english ? 'tahapBI' : 'tahapBM']); ?></span><span class="qualification-status status-<?php echo $status; ?>"><?php echo $statusLabels[$status]; ?></span><span class="qualification-open"><?php echo $actionLabels[$status]; ?> <svg class="qualification-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></summary>
-            <?php if (!empty($section['item']['error'])) { ?><p class="qualification-error" role="alert"><?php echo frm_v2_e($section['item']['error']); ?></p><?php } ?>
             <?php $renderQualification($section); ?>
         </details>
         <?php } ?>
         <input type="hidden" name="formComplete" value="1">
-        <?php if ($editable && count($sections) === count($selection['items'])) { ?><div class="application-footer academic-footer"><button type="submit" name="saveDetails" value="1"><?php echo $text('Simpan', 'Save'); ?></button><button type="submit" name="saveAndNext" value="1"><?php echo frm_v2_e(frm_v2_t('Next')); ?> &rarr;</button></div><?php } ?>
+        <?php if ($editable && count($sections) === count($selection['items'])) { ?><div class="application-footer academic-footer"><button type="submit" name="continueAcademic" value="1"><?php echo frm_v2_e(frm_v2_t('Next')); ?> &rarr;</button></div><?php } ?>
     </form>
+    <script src="assets/academic-sections.js?v=<?php echo filemtime(FRM_V2_BASE_PATH . '/assets/academic-sections.js'); ?>"></script>
     <script>
     document.getElementById('academic-details-form').addEventListener('submit', function (event) {
         var button = event.submitter;

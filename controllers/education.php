@@ -112,7 +112,7 @@ function frm_v2_academic_children($pdo, $owner, $code)
     $stmt = $pdo->prepare('SELECT kod_edu FROM iform_edu WHERE id_mohon = :owner AND kod_edu = :code');
     $stmt->execute(array(':owner' => $owner, ':code' => $code));
     if (!$stmt->fetch()) { throw new InvalidArgumentException('Rekod akademik tidak ditemui.'); }
-    $stmt = $pdo->prepare('SELECT subjek, gred FROM iform_edusubjek WHERE kod_edu = :code ORDER BY id_daftar');
+    $stmt = $pdo->prepare('SELECT id_daftar, subjek, gred FROM iform_edusubjek WHERE kod_edu = :code ORDER BY id_daftar');
     $stmt->execute(array(':code' => $code));
     $subjects = $stmt->fetchAll();
     $stmt = $pdo->prepare('SELECT sem, gpa FROM result_sem WHERE id_mohon = :owner AND kod_edu = :code ORDER BY sem');
@@ -127,7 +127,7 @@ function frm_v2_academic_number($value, $max, $label)
     }
 }
 
-function frm_v2_academic_validate($pdo, $application, $input)
+function frm_v2_academic_validate($pdo, $application, $input, $scope = 'all')
 {
     $data = array();
     foreach (array('kod_edu', 'category', 'level', 'year', 'schoolname', 'program', 'grade', 'cgpa', 'stream', 'ipt_loc') as $field) {
@@ -162,36 +162,40 @@ function frm_v2_academic_validate($pdo, $application, $input)
         $stmt->execute(array(':level' => 'MATRIK', ':stream' => $data['stream']));
         if (!$stmt->fetch()) { throw new InvalidArgumentException('Bidang pengajian tidak sah.'); }
     }
-    $offered = array_column(frm_v2_academic_subject_options($pdo, $data['level']), 'kodsubjek');
-    $gradeValues = array_map('strval', array_column($grades, 'nilaigred'));
+    if ($scope === 'qualification') { return $data; }
     $data['subjects'] = array();
-    $rows = isset($input['subjects']) ? $input['subjects'] : array();
-    if (!is_array($rows) || count($rows) > 60) { throw new InvalidArgumentException('Senarai mata pelajaran tidak sah.'); }
-    foreach ($rows as $row) {
-        if (!is_array($row)) { throw new InvalidArgumentException('Mata pelajaran tidak sah.'); }
-        $subject = frm_v2_academic_text($row, 'subjek');
-        $grade = frm_v2_academic_text($row, 'gred');
-        if ($subject === '' && $grade === '') { continue; }
-        if (!in_array($subject, $offered, true) || isset($data['subjects'][$subject]) || $grade === '') { throw new InvalidArgumentException('Mata pelajaran tidak sah, berulang atau tiada gred.'); }
-        if ($application['medical'] && in_array($scoreType, array('C', 'P'), true)) {
-            frm_v2_academic_number($grade, $scoreType === 'P' ? 100 : 4, 'Skor mata pelajaran');
-        } elseif (!in_array($grade, $gradeValues, true)) { throw new InvalidArgumentException('Gred mata pelajaran tidak sepadan dengan tahun / kelayakan.'); }
-        $data['subjects'][$subject] = $grade;
-    }
-    if ($data['level'] === 'SPM') {
-        $required = $application['medical'] ? array('SUB194', 'SUB195', 'SUB193', 'SUB54', 'SUB50', 'SUB83') : array('SUB194', 'SUB195', 'SUB193', 'SUB175');
-        foreach ($required as $subject) {
-            if (!isset($data['subjects'][$subject])) { throw new InvalidArgumentException('Sila lengkapkan gred mata pelajaran wajib.'); }
+    if ($scope !== 'semesters') {
+        $offered = array_column(frm_v2_academic_subject_options($pdo, $data['level']), 'kodsubjek');
+        $gradeValues = array_map('strval', array_column($grades, 'nilaigred'));
+        $data['subjects'] = array();
+        $rows = isset($input['subjects']) ? $input['subjects'] : array();
+        if (!is_array($rows) || count($rows) > 60) { throw new InvalidArgumentException('Senarai mata pelajaran tidak sah.'); }
+        foreach ($rows as $row) {
+            if (!is_array($row)) { throw new InvalidArgumentException('Mata pelajaran tidak sah.'); }
+            $subject = frm_v2_academic_text($row, 'subjek');
+            $grade = frm_v2_academic_text($row, 'gred');
+            if ($subject === '' && $grade === '') { continue; }
+            if (!in_array($subject, $offered, true) || isset($data['subjects'][$subject]) || $grade === '') { throw new InvalidArgumentException('Mata pelajaran tidak sah, berulang atau tiada gred.'); }
+            if ($application['medical'] && in_array($scoreType, array('C', 'P'), true)) {
+                frm_v2_academic_number($grade, $scoreType === 'P' ? 100 : 4, 'Skor mata pelajaran');
+            } elseif (!in_array($grade, $gradeValues, true)) { throw new InvalidArgumentException('Gred mata pelajaran tidak sepadan dengan tahun / kelayakan.'); }
+            $data['subjects'][$subject] = $grade;
         }
-    }
-    if ($data['level'] === 'STAM') {
-        foreach ($offered as $subject) {
-            if (!isset($data['subjects'][$subject])) { throw new InvalidArgumentException('Sila lengkapkan semua gred mata pelajaran STAM.'); }
+        if ($data['level'] === 'SPM') {
+            $required = $application['medical'] ? array('SUB194', 'SUB195', 'SUB193', 'SUB54', 'SUB50', 'SUB83') : array('SUB194', 'SUB195', 'SUB193', 'SUB175');
+            foreach ($required as $subject) {
+                if (!isset($data['subjects'][$subject])) { throw new InvalidArgumentException('Sila lengkapkan gred mata pelajaran wajib.'); }
+            }
         }
-    }
-    if ($application['medical'] && $data['level'] === 'STPM') {
-        foreach (array_intersect(array('SUB232', 'SUB236', 'SUB247', 'SUB237', 'SUB242', 'SUB234'), $offered) as $subject) {
-            if (!isset($data['subjects'][$subject])) { throw new InvalidArgumentException('Sila lengkapkan keputusan mata pelajaran prauniversiti yang diwajibkan.'); }
+        if ($data['level'] === 'STAM') {
+            foreach ($offered as $subject) {
+                if (!isset($data['subjects'][$subject])) { throw new InvalidArgumentException('Sila lengkapkan semua gred mata pelajaran STAM.'); }
+            }
+        }
+        if ($application['medical'] && $data['level'] === 'STPM') {
+            foreach (array_intersect(array('SUB232', 'SUB236', 'SUB247', 'SUB237', 'SUB242', 'SUB234'), $offered) as $subject) {
+                if (!isset($data['subjects'][$subject])) { throw new InvalidArgumentException('Sila lengkapkan keputusan mata pelajaran prauniversiti yang diwajibkan.'); }
+            }
         }
     }
     $data['semesters'] = array();
@@ -209,8 +213,9 @@ function frm_v2_academic_validate($pdo, $application, $input)
     return $data;
 }
 
-function frm_v2_academic_save($owner, $siri, $input)
+function frm_v2_academic_save($owner, $siri, $input, $scope = 'all')
 {
+    if (!in_array($scope, array('all', 'qualification'), true)) { throw new InvalidArgumentException('Skop simpanan tidak sah.'); }
     $pdo = frm_v2_pdo('kuin_app');
     $pdo->beginTransaction();
     try {
@@ -220,7 +225,7 @@ function frm_v2_academic_save($owner, $siri, $input)
         $application = frm_v2_academic_context($pdo, $owner, $siri);
         frm_v2_intake_get_siri_for_update($pdo, $application['sesi_intake']);
         if (!frm_v2_academic_editable($pdo, $application)) { throw new InvalidArgumentException('Permohonan ini tidak dibuka untuk kemas kini.'); }
-        $data = frm_v2_academic_validate($pdo, $application, $input);
+        $data = frm_v2_academic_validate($pdo, $application, $input, $scope);
         $code = $data['kod_edu'];
         if ($code !== '') {
             frm_v2_academic_children($pdo, $owner, $code);
@@ -251,17 +256,19 @@ function frm_v2_academic_save($owner, $siri, $input)
         }
         $params[':code'] = $code;
         $stmt->execute($params);
-        $stmt = $pdo->prepare('DELETE FROM iform_edusubjek WHERE kod_edu = :code');
-        $stmt->execute(array(':code' => $code));
-        foreach ($data['subjects'] as $subject => $grade) {
-            $stmt = $pdo->prepare('INSERT INTO iform_edusubjek (kod_edu, subjek, gred) VALUES (:code, :subject, :grade)');
-            $stmt->execute(array(':code' => $code, ':subject' => $subject, ':grade' => $grade));
-        }
-        $stmt = $pdo->prepare('DELETE FROM result_sem WHERE id_mohon = :owner AND kod_edu = :code');
-        $stmt->execute(array(':owner' => $owner, ':code' => $code));
-        foreach ($data['semesters'] as $sem => $gpa) {
-            $stmt = $pdo->prepare('INSERT INTO result_sem (id_mohon, kod_edu, sem, gpa) VALUES (:owner, :code, :sem, :gpa)');
-            $stmt->execute(array(':owner' => $owner, ':code' => $code, ':sem' => $sem, ':gpa' => $gpa));
+        if ($scope === 'all') {
+            $stmt = $pdo->prepare('DELETE FROM iform_edusubjek WHERE kod_edu = :code');
+            $stmt->execute(array(':code' => $code));
+            foreach ($data['subjects'] as $subject => $grade) {
+                $stmt = $pdo->prepare('INSERT INTO iform_edusubjek (kod_edu, subjek, gred) VALUES (:code, :subject, :grade)');
+                $stmt->execute(array(':code' => $code, ':subject' => $subject, ':grade' => $grade));
+            }
+            $stmt = $pdo->prepare('DELETE FROM result_sem WHERE id_mohon = :owner AND kod_edu = :code');
+            $stmt->execute(array(':owner' => $owner, ':code' => $code));
+            foreach ($data['semesters'] as $sem => $gpa) {
+                $stmt = $pdo->prepare('INSERT INTO result_sem (id_mohon, kod_edu, sem, gpa) VALUES (:owner, :code, :sem, :gpa)');
+                $stmt->execute(array(':owner' => $owner, ':code' => $code, ':sem' => $sem, ':gpa' => $gpa));
+            }
         }
         // Only the current application progresses; historical decisions are preserved.
         $stmt = $pdo->prepare("UPDATE iform_bio SET status_mohon = 'DIP', aktif = 1 WHERE id_mohon = :owner AND sirimohon = :siri AND (status_mohon IN ('', 'INC', 'DIP') OR status_mohon IS NULL)");

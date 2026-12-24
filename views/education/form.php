@@ -18,7 +18,9 @@ $idPrefix = $embedded ? 'qualification-' . $academicSectionId . '-' : '';
             if ($application['medical'] && $editor['level'] === 'STPM') { $requiredSubjects = array_intersect(array('SUB232', 'SUB236', 'SUB247', 'SUB237', 'SUB242', 'SUB234'), array_column($subjects, 'kodsubjek')); }
             foreach ($requiredSubjects as $subject) { if (!in_array($subject, array_column($subjectRows, 'subjek'), true)) { $subjectRows[] = array('subjek' => $subject, 'gred' => ''); } }
             if (!$subjectRows && $subjects) { $subjectRows[] = array('subjek' => '', 'gred' => ''); }
-            $subjectRow = function ($row, $index) use ($options, $value, $subjects, $grades, $english, $numericSubject, $text, $subjectName) { ?>
+            $savedSubjectCodes = array_column($persisted_subjects ?? array(), 'subjek');
+            $subjectRow = function ($row, $index) use ($options, $value, $subjects, $grades, $english, $numericSubject, $text, $subjectName, $embedded, $academicSectionId, $editor, $requiredSubjects, $savedSubjectCodes) {
+                if ($embedded) { require FRM_V2_VIEWS_PATH . '/education/subject_row.php'; return; } ?>
                 <div class="academic-result-row">
                     <select name="<?php echo frm_v2_e($subjectName); ?>[<?php echo $index; ?>][subjek]" aria-label="<?php echo $text('Mata pelajaran', 'Subject'); ?>"><option value=""><?php echo $text('Pilih mata pelajaran', 'Select subject'); ?></option><?php $options($subjects, 'kodsubjek', $english ? 'subjek_bi' : 'subjek_bm', $value($row, 'subjek')); ?></select>
                     <?php if ($numericSubject) { ?><input name="<?php echo frm_v2_e($subjectName); ?>[<?php echo $index; ?>][gred]" aria-label="<?php echo $text('Skor mata pelajaran', 'Subject score'); ?>" inputmode="decimal" value="<?php echo frm_v2_e($value($row, 'gred')); ?>"><?php } else { ?>
@@ -34,9 +36,16 @@ $idPrefix = $embedded ? 'qualification-' . $academicSectionId . '-' : '';
                 <?php foreach (array_merge(array('kod_edu', 'level'), $embedded ? array() : array('year')) as $key) { ?><input type="hidden" name="<?php echo frm_v2_e($fieldName($key)); ?>" value="<?php echo frm_v2_e($editor[$key]); ?>"><?php } ?>
                 <input type="hidden" name="<?php echo frm_v2_e($fieldName('category')); ?>" value="<?php echo frm_v2_e($category); ?>">
                 <input type="hidden" name="<?php echo frm_v2_e($fieldName('siri_mohon')); ?>" value="<?php echo frm_v2_e($application['sirimohon']); ?>">
+                <?php if ($embedded) { ?>
+                <div class="academic-section-tabs" role="tablist" aria-label="<?php echo $text('Seksyen kelayakan', 'Qualification sections'); ?>">
+                    <button type="button" role="tab" id="<?php echo frm_v2_e($idPrefix); ?>qualification-tab" aria-controls="<?php echo frm_v2_e($idPrefix); ?>qualification-panel" aria-selected="true" data-academic-tab="qualification"><?php echo $text('Maklumat Kelayakan', 'Qualification Details'); ?></button>
+                    <button type="button" role="tab" id="<?php echo frm_v2_e($idPrefix); ?>results-tab" aria-controls="<?php echo frm_v2_e($idPrefix); ?>results-panel" aria-selected="false" tabindex="-1" data-academic-tab="results"><?php echo $text('Keputusan Akademik', 'Academic Results'); ?></button>
+                </div>
+                <?php if (!empty($item['error'])) { ?><p class="qualification-error" role="alert"><?php echo frm_v2_e($item['error']); ?></p><?php } ?>
+                <?php } ?>
                 <fieldset class="academic-editor"<?php echo !$editable ? ' disabled' : ''; ?>>
                     <legend><?php echo frm_v2_e($meta[$english ? 'tahapBI' : 'tahapBM']) . ' · ' . frm_v2_e($editor['year']); ?></legend>
-                    <?php if ($embedded) { ?><h2 class="academic-section-title"><?php echo $text('Maklumat Kelayakan', 'Qualification Details'); ?></h2><?php } ?>
+                    <?php if ($embedded) { ?><div id="<?php echo frm_v2_e($idPrefix); ?>qualification-panel" role="tabpanel" aria-labelledby="<?php echo frm_v2_e($idPrefix); ?>qualification-tab" data-academic-panel="qualification"><?php } ?>
                     <?php if ($editor['level'] === 'SPM') { ?><p class="application-help"><?php echo $embedded ? $text('Pilih tahun dan tekan “Muatkan Gred Mengikut Tahun”. Jika tahun berubah, semak semula gred yang telah diisi.', 'Select the year and click “Load Grades for Year”. If the year changes, review the grades already entered.') : $text('Pilihan gred mengikut tahun peperiksaan. Tukar tahun di atas dan tekan Papar borang sebelum mengisi keputusan.', 'Grades depend on the examination year. Change the year above and load the form before entering results.'); ?></p><?php } ?>
                     <div class="academic-fields">
                         <?php if ($embedded) { ?><div><label for="<?php echo frm_v2_e($idPrefix); ?>year"><?php echo $text('Tahun peperiksaan / tamat', 'Examination / completion year'); ?> *</label><input id="<?php echo frm_v2_e($idPrefix); ?>year" type="number" min="1900" max="<?php echo date('Y'); ?>" name="<?php echo frm_v2_e($fieldName('year')); ?>" value="<?php echo frm_v2_e($editor['year']); ?>" required><?php if ($editor['level'] === 'SPM') { ?><button class="academic-add refresh-grades" type="submit" name="refreshGrades" data-grade-year="<?php echo frm_v2_e($editor['year']); ?>" value="<?php echo frm_v2_e($academicSectionId); ?>"><?php echo $text('Muatkan Gred Mengikut Tahun', 'Load Grades for Year'); ?></button><?php } ?></div><?php } ?>
@@ -47,7 +56,9 @@ $idPrefix = $embedded ? 'qualification-' . $academicSectionId . '-' : '';
                         <?php if ($advanced || $editor['level'] === 'STPM' || ($application['medical'] && in_array($scoreType, array('C', 'P'), true))) { ?><div><label for="<?php echo frm_v2_e($idPrefix); ?>academic-cgpa"><?php echo $scoreType === 'P' ? $text('Peratus (%)', 'Percentage (%)') : $text('PNGK / skor', 'CGPA / score'); ?></label><input id="<?php echo frm_v2_e($idPrefix); ?>academic-cgpa" name="<?php echo frm_v2_e($fieldName('cgpa')); ?>" inputmode="decimal" value="<?php echo frm_v2_e($editor['cgpa']); ?>"></div><?php } ?>
                         <?php if ($advanced) { ?><div><label for="<?php echo frm_v2_e($idPrefix); ?>academic-stream"><?php echo $text('Bidang pengajian', 'Field of study'); ?></label><?php if ($fields) { ?><select id="<?php echo frm_v2_e($idPrefix); ?>academic-stream" name="<?php echo frm_v2_e($fieldName('stream')); ?>"><option value=""><?php echo frm_v2_e(frm_v2_t('Select')); ?></option><?php $options($fields, 'kodbidang', 'bidang_bm', $editor['stream']); ?></select><?php } else { ?><input id="<?php echo frm_v2_e($idPrefix); ?>academic-stream" name="<?php echo frm_v2_e($fieldName('stream')); ?>" maxlength="255" value="<?php echo frm_v2_e($editor['stream']); ?>"><?php } ?></div><?php } ?>
                     </div>
-                    <?php if ($embedded && ($subjects || $subjectRows || ($advanced && !in_array($editor['level'], array('OLEVEL', 'ALEVEL'), true)))) { ?><h2 class="academic-section-title academic-results-heading"><?php echo $text('Keputusan Akademik', 'Academic Results'); ?></h2><?php } ?>
+                    <?php if ($embedded && $editable) { ?><div class="academic-section-actions"><button type="submit" name="saveQualification" value="<?php echo frm_v2_e($academicSectionId); ?>"><?php echo $editor['kod_edu'] !== '' ? $text('Kemaskini Maklumat Kelayakan', 'Update Qualification Details') : $text('Simpan Maklumat Kelayakan', 'Save Qualification Details'); ?></button></div><?php } ?>
+                    <?php if ($embedded) { ?></div><div id="<?php echo frm_v2_e($idPrefix); ?>results-panel" role="tabpanel" aria-labelledby="<?php echo frm_v2_e($idPrefix); ?>results-tab" data-academic-panel="results" hidden><?php } ?>
+                    <?php if ($embedded && $editor['kod_edu'] === '') { ?><p class="application-help"><?php echo $text('Simpan Maklumat Kelayakan dahulu sebelum menyimpan keputusan akademik.', 'Save Qualification Details before saving academic results.'); ?></p><?php } ?>
                     <?php if ($subjects || $subjectRows) { ?>
                     <section class="academic-results"><h3><?php echo $text('Keputusan mata pelajaran', 'Subject results'); ?></h3>
                         <?php if ($requiredSubjects) { ?><p class="application-help"><?php echo $text('Lengkapkan gred semua mata pelajaran wajib yang dipaparkan.', 'Complete all compulsory subjects shown below.'); ?></p><?php } ?>
@@ -61,8 +72,12 @@ $idPrefix = $embedded ? 'qualification-' . $academicSectionId . '-' : '';
                         <div id="<?php echo frm_v2_e($idPrefix); ?>semester-rows"><?php foreach ($editor['semesters'] as $index => $row) { $semesterRow($row, $index); } ?></div>
                         <button type="button" class="academic-add" data-add="semester"><?php echo $text('+ Tambah semester', '+ Add semester'); ?></button>
                         <template id="<?php echo frm_v2_e($idPrefix); ?>semester-template"><?php $semesterRow(array(), '__INDEX__'); ?></template>
+                        <?php if ($embedded && $editable) { ?><div class="academic-section-actions"><button type="submit" name="saveSemesters" value="<?php echo frm_v2_e($academicSectionId); ?>"<?php echo $editor['kod_edu'] === '' ? ' disabled' : ''; ?>><?php echo $text('Simpan Keputusan Semester', 'Save Semester Results'); ?></button></div><?php } ?>
                     </section>
                     <?php } ?>
+                    <?php if ($embedded) { ?>
+                        <?php if (!$subjects && !$subjectRows && !($advanced && !in_array($editor['level'], array('OLEVEL', 'ALEVEL'), true))) { ?><p class="application-help"><?php echo $text('Tiada keputusan tambahan diperlukan bagi kelayakan ini.', 'No additional results are required for this qualification.'); ?></p><?php } ?>
+                    </div><?php } ?>
                     <?php if ($editable && !$embedded) { ?><div class="application-footer academic-footer"><button type="submit" name="saveAcademic" value="1"><?php echo $text('Simpan', 'Save'); ?></button><button type="submit" name="saveAndNext" value="1"><?php echo frm_v2_e(frm_v2_t('Next')); ?> &rarr;</button></div><?php } ?>
                 </fieldset>
             <?php if (!$embedded) { ?></form><?php } ?>

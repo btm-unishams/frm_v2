@@ -102,8 +102,8 @@ implemented features below are not a claim that production testing has passed.
   checked against the corresponding legacy reference data.
 - Saved school qualifications load into the editor. Other qualifications support
   multiple records. Deleting a qualification also deletes its linked results.
-- Save stays in the editor; Next saves before moving to Language, following the
-  old route. Medical continuation requires school plus a higher qualification.
+- Each academic section now saves independently; Next validates saved information
+  before moving to Language. Medical continuation requires school plus a higher qualification.
   Language remains a separate unfinished module.
 - Fourteen academic regression groups passed, including ownership, CSRF, stale
   application sessions, year-specific grades, international/medical cases, linked
@@ -142,7 +142,30 @@ implemented features below are not a claim that production testing has passed.
   The fourteen existing academic backend groups continue to pass.
 - Live browser interactions and the actual MySQL database remain unverified.
 
-## Original documentation review
+## Independent academic updates
+
+- Qualification details have their own Save/Update action scoped to `iform_edu`;
+  subject and semester rows are left intact. Qualification details can be saved
+  before compulsory subject grades are entered.
+- Persisted subjects display their names as text. Each row offers grade-only
+  Update and Delete actions using its stored `id_daftar`. Changing a subject code
+  on an existing row is rejected; corrections use Delete followed by Add.
+- New subjects are checked for duplicates on the server while holding the owner
+  and qualification locks. Subject ownership, saved examination year and valid
+  grades are verified for every row action.
+- Required subjects use a soft highlighted background and a Compulsory/Wajib label.
+  Removing a compulsory result makes the qualification incomplete until replaced.
+- Semester results have an independent save action scoped to `result_sem`.
+- The global combined Save action was removed. Next performs completeness checks
+  and navigation without silently saving qualification or result changes.
+- Existing session drafts are upgraded with saved subject row identities while
+  retaining any edited grades. No database structure changes were required.
+- Eight new offline update regression groups cover isolated writes, immutable
+  subjects, duplicates, ownership, required subjects, saved-year grades, semester
+  saves, rendered row actions, and session compatibility. Live MySQL concurrency
+  and browser verification remain pending.
+
+## Original documentation verification
 
 Git status, remote configuration, tracked files, commit history, and relevant
 source files were inspected. No application execution, PHP lint, database writes,

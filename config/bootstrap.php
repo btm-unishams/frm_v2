@@ -36,6 +36,7 @@ require_once FRM_V2_CONTROLLERS_PATH . '/intake.php';
 require_once FRM_V2_CONTROLLERS_PATH . '/programme.php';
 require_once FRM_V2_CONTROLLERS_PATH . '/education.php';
 require_once FRM_V2_CONTROLLERS_PATH . '/education_flow.php';
+require_once FRM_V2_CONTROLLERS_PATH . '/academic_updates.php';
 require_once FRM_V2_CONTROLLERS_PATH . '/welcome.php';
 
 frm_v2_session_start();

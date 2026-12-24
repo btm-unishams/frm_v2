@@ -28,7 +28,23 @@ function frm_v2_academic_flow_state($pdo, $owner, $siri, $application)
             $ranks = array('SPM' => 0, 'STPM' => 1, 'STAM' => 2);
             return ($ranks[$a['level']] ?? 3) <=> ($ranks[$b['level']] ?? 3);
         });
-        $_SESSION['academic_flow'][$owner][$siri] = array('items' => $items, 'removed_saved' => 0);
+        $_SESSION['academic_flow'][$owner][$siri] = array('items' => $items, 'removed_saved' => 0, 'row_actions' => true);
+    }
+    // Attach persisted row identities to drafts created before independent row updates.
+    if (empty($_SESSION['academic_flow'][$owner][$siri]['row_actions'])) {
+        foreach ($_SESSION['academic_flow'][$owner][$siri]['items'] as &$item) {
+            if ($item['code'] === '' || $item['draft'] === null) { continue; }
+            $saved = frm_v2_academic_children($pdo, $owner, $item['code'])['subjects'];
+            $bySubject = array_column($saved, 'id_daftar', 'subjek');
+            foreach ($item['draft']['subjects'] ?? array() as $index => $row) {
+                if (empty($row['id_daftar']) && isset($bySubject[$row['subjek'] ?? ''])) {
+                    $item['draft']['subjects'][$index]['id_daftar'] = (string) $bySubject[$row['subjek']];
+                    unset($bySubject[$row['subjek']]);
+                }
+            }
+        }
+        unset($item);
+        $_SESSION['academic_flow'][$owner][$siri]['row_actions'] = true;
     }
     return $_SESSION['academic_flow'][$owner][$siri];
 }
@@ -76,7 +92,7 @@ function frm_v2_academic_flow_selection($pdo, $owner, $application, $state, $inp
     if (!$items) { throw new InvalidArgumentException('Sila pilih sekurang-kurangnya satu kelayakan akademik.'); }
     $removed = 0;
     foreach ($records as $record) { if (!isset($usedCodes[$record['kod_edu']])) { $removed++; } }
-    return array('items' => $items, 'removed_saved' => $removed);
+    return array('items' => $items, 'removed_saved' => $removed, 'row_actions' => true);
 }
 
 function frm_v2_academic_flow_payload($pdo, $owner, $application, $item)
@@ -139,6 +155,48 @@ function frm_v2_academic_flow_post($state, $posted)
     return $state;
 }
 
+function frm_v2_academic_flow_update($pdo, $owner, $siri, $application, $state, $input)
+{
+    $actions = array('saveQualification', 'subjectAdd', 'subjectUpdate', 'subjectDelete', 'saveSemesters');
+    $action = null;
+    foreach ($actions as $candidate) { if (isset($input[$candidate])) { if ($action !== null) { throw new InvalidArgumentException('Pilih satu tindakan sahaja.'); } $action = $candidate; } }
+    if ($action === null) { throw new InvalidArgumentException('Sila gunakan butang simpan atau kemas kini di seksyen berkaitan.'); }
+    $parts = explode(':', frm_v2_academic_text($input, $action), 2);
+    $target = $parts[0];
+    $map = frm_v2_academic_level_categories($application, frm_v2_academic_levels($pdo));
+    $found = false;
+    foreach ($state['items'] as &$item) {
+        unset($item['open']);
+        if ($item['id'] !== $target) { continue; }
+        $found = true;
+        $item['active_panel'] = $action === 'saveQualification' ? 'qualification' : 'results';
+        $item['open'] = true;
+        $item['draft']['category'] = $map[$item['level']];
+        try {
+            if ($action === 'saveQualification') {
+                $item['code'] = frm_v2_academic_save($owner, $siri, $item['draft'], 'qualification');
+                $saved = frm_v2_academic_flow_payload($pdo, $owner, $application, $item);
+                foreach (array('kod_edu', 'category', 'level', 'year', 'schoolname', 'program', 'grade', 'cgpa', 'stream', 'ipt_loc') as $key) { $item['draft'][$key] = $saved[$key] ?? ''; }
+            } elseif ($action === 'saveSemesters') {
+                frm_v2_academic_semesters_save($owner, $siri, $item['code'], $item['draft']['semesters'] ?? array());
+            } else {
+                $index = $parts[1] ?? '';
+                if (!ctype_digit($index) || !isset($item['draft']['subjects'][$index]) || !is_array($item['draft']['subjects'][$index])) { throw new InvalidArgumentException('Baris subjek tidak sah.'); }
+                $row = $item['draft']['subjects'][$index];
+                $operation = array('subjectAdd' => 'add', 'subjectUpdate' => 'update', 'subjectDelete' => 'delete')[$action];
+                if ($operation === 'add' && !empty($row['id_daftar'])) { throw new InvalidArgumentException('Subjek ini telah disimpan. Gunakan Kemaskini untuk gred.'); }
+                $rowId = frm_v2_academic_subject_action($owner, $siri, $item['code'], $operation, $row);
+                if ($operation === 'delete') { unset($item['draft']['subjects'][$index]); $item['draft']['subjects'] = array_values($item['draft']['subjects']); }
+                else { $item['draft']['subjects'][$index]['id_daftar'] = $rowId; }
+            }
+            unset($item['error']);
+        } catch (InvalidArgumentException $e) { $item['error'] = $e->getMessage(); }
+    }
+    unset($item);
+    if (!$found) { throw new InvalidArgumentException('Bahagian kelayakan tidak sah.'); }
+    return $state;
+}
+
 function frm_v2_education_flow_handler($handler, $route)
 {
     $owner = $_SESSION['id_mohon'];
@@ -169,21 +227,12 @@ function frm_v2_education_flow_handler($handler, $route)
             if (frm_v2_academic_text($_POST, 'formComplete') !== '1') { throw new InvalidArgumentException('Borang tidak lengkap diterima. Sila kurangkan bilangan medan atau muat semula halaman.'); }
             $state = frm_v2_academic_flow_post($state, $_POST['qualifications'] ?? null);
             $_SESSION['academic_flow'][$owner][$siri] = $state;
-            if (!isset($_POST['refreshGrades'])) {
+            if (!isset($_POST['refreshGrades']) && !isset($_POST['continueAcademic'])) {
                 if (!$data['editable']) { throw new InvalidArgumentException('Permohonan ini tidak dibuka untuk kemas kini.'); }
-                foreach ($state['items'] as &$item) {
-                    $item['draft']['category'] = $data['map'][$item['level']];
-                    try {
-                        $item['code'] = frm_v2_academic_save($owner, $siri, $item['draft']);
-                        $item['draft'] = null;
-                        unset($item['error']);
-                    } catch (InvalidArgumentException $e) { $item['error'] = $e->getMessage(); }
-                    finally { $_SESSION['academic_flow'][$owner][$siri] = $state; }
-                }
-                unset($item);
+                $state = frm_v2_academic_flow_update($pdo, $owner, $siri, $application, $state, $_POST);
             }
             $_SESSION['academic_flow'][$owner][$siri] = $state;
-            if (isset($_POST['saveAndNext'])) {
+            if (isset($_POST['continueAcademic'])) {
                 foreach ($state['items'] as $item) {
                     if (frm_v2_academic_flow_status($pdo, $owner, $application, $item) !== 'complete') { throw new InvalidArgumentException('Lengkapkan dan simpan semua kelayakan yang dipilih sebelum meneruskan.'); }
                 }
@@ -210,6 +259,7 @@ function frm_v2_education_flow_handler($handler, $route)
                         'categories' => frm_v2_academic_categories($application), 'editable' => $data['editable']),
                         array('get' => $query, 'post' => $item['draft'] ?? array(), 'method' => $item['draft'] === null ? 'GET' : 'POST'));
                     $section['item'] = $item;
+                    $section['persisted_subjects'] = $item['code'] !== '' ? frm_v2_academic_children($pdo, $owner, $item['code'])['subjects'] : array();
                     $section['status'] = frm_v2_academic_flow_status($pdo, $owner, $application, $item);
                     $data['sections'][] = $section;
                 }

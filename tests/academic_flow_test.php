@@ -2,6 +2,7 @@
 // Reuse the academic fixtures and run their existing backend regressions first.
 require __DIR__ . '/education_test.php';
 require FRM_V2_BASE_PATH . '/controllers/education_flow.php';
+require FRM_V2_BASE_PATH . '/controllers/academic_updates.php';
 
 function flow_fixture()
 {
@@ -17,6 +18,14 @@ function flow_submit($input, $step = 'selection')
     try { frm_v2_education_flow_handler([], 'education'); }
     catch (AcademicTestRedirect $e) { return $e->getMessage(); }
     return null;
+}
+function flow_posted($pdo, $app)
+{
+    $posted = [];
+    foreach ($_SESSION['academic_flow']['AP1']['K2641000']['items'] as $item) {
+        $posted[$item['id']] = $item['draft'] ?? frm_v2_academic_flow_payload($pdo, 'AP1', $app, $item);
+    }
+    return $posted;
 }
 
 $flowTests = [];
@@ -40,7 +49,9 @@ $flowTests['duplicate higher type needs confirmation and supports two distinct r
     $_SESSION['academic_flow']['AP1']['K2641000'] = $state;
     $posted = [];
     foreach ($state['items'] as $index => $item) { $posted[$item['id']] = diploma(); $posted[$item['id']]['year'] = (string) (2020 + $index); }
-    flow_submit(['qualifications' => $posted, 'formComplete' => '1', 'saveDetails' => '1'], 'details');
+    foreach ($state['items'] as $item) {
+        flow_submit(['qualifications' => $posted, 'formComplete' => '1', 'saveQualification' => $item['id']], 'details');
+    }
     expect(count(frm_v2_academic_records($pdo, 'AP1')) === 2, 'Multiple records of same type lost.');
 };
 $flowTests['removing and reselecting saved qualification preserves data and never duplicates it'] = function () {
@@ -67,19 +78,29 @@ $flowTests['statuses use full validation and reflect partial drafts and incomple
     $pdo->exec("DELETE FROM iform_edusubjek WHERE subjek='SUB194'");
     expect(frm_v2_academic_flow_status($pdo, 'AP1', $app, $item) === 'incomplete', 'Existence alone incorrectly marked complete.');
 };
-$flowTests['Save retains incomplete draft while saving valid sections; Next waits for completion'] = function () {
+$flowTests['qualification and row saves are independent; Next validates without writing'] = function () {
     [$pdo, $app, $state] = flow_fixture();
     $state = frm_v2_academic_flow_selection($pdo, 'AP1', $app, $state, ['exams' => ['SPM'], 'higher' => [['level' => 'DIP']]]);
     $_SESSION['academic_flow']['AP1']['K2641000'] = $state;
     $posted = [$state['items'][0]['id'] => spm(), $state['items'][1]['id'] => diploma()];
     $posted[$state['items'][1]['id']]['schoolname'] = '';
-    $redirect = flow_submit(['qualifications' => $posted, 'formComplete' => '1', 'saveAndNext' => '1'], 'details');
+    flow_submit(['qualifications' => $posted, 'formComplete' => '1', 'saveQualification' => $state['items'][0]['id']], 'details');
+    expect((int) $pdo->query('SELECT COUNT(*) FROM iform_edusubjek')->fetchColumn() === 0, 'Qualification action saved subjects.');
+    $redirect = flow_submit(['qualifications' => flow_posted($pdo, $app), 'formComplete' => '1', 'continueAcademic' => '1'], 'details');
     expect($redirect === null, 'Next allowed incomplete selection.');
     expect(count(frm_v2_academic_records($pdo, 'AP1')) === 1, 'Valid section not saved independently.');
     $data = $GLOBALS['academic_rendered']['data'];
     expect($data['sections'][1]['editor']['program'] === 'Diploma', 'Incomplete draft input lost.');
-    $posted[$state['items'][1]['id']] = diploma();
-    expect(flow_submit(['qualifications' => $posted, 'formComplete' => '1', 'saveAndNext' => '1'], 'details') === 'index.php?route=language', 'Complete selection did not continue.');
+    for ($index = 0; $index < 4; $index++) {
+        flow_submit(['qualifications' => flow_posted($pdo, $app), 'formComplete' => '1', 'subjectAdd' => $state['items'][0]['id'] . ':' . $index], 'details');
+    }
+    $posted = flow_posted($pdo, $app); $posted[$state['items'][1]['id']] = diploma();
+    flow_submit(['qualifications' => $posted, 'formComplete' => '1', 'saveQualification' => $state['items'][1]['id']], 'details');
+    expect((int) $pdo->query('SELECT COUNT(*) FROM result_sem')->fetchColumn() === 0, 'Qualification action saved semester results.');
+    flow_submit(['qualifications' => flow_posted($pdo, $app), 'formComplete' => '1', 'saveSemesters' => $state['items'][1]['id']], 'details');
+    $before = $pdo->query('SELECT * FROM iform_edu')->fetchAll();
+    expect(flow_submit(['qualifications' => flow_posted($pdo, $app), 'formComplete' => '1', 'continueAcademic' => '1'], 'details') === 'index.php?route=language', 'Complete selection did not continue.');
+    expect($pdo->query('SELECT * FROM iform_edu')->fetchAll() === $before, 'Next wrote qualifications.');
     expect(count(frm_v2_academic_records($pdo, 'AP1')) === 2, 'Repeat save created duplicates.');
 };
 $flowTests['SPM grade refresh preserves other details and applies chosen year scheme'] = function () {
@@ -115,6 +136,13 @@ $flowTests['both pages render without detailed fields on selection and with uniq
     libxml_clear_errors();
     libxml_use_internal_errors($previousLibxmlMode);
     expect($dom->getElementsByTagName('form')->length === 1, 'Nested or duplicate forms rendered.');
+    $xpath = new DOMXPath($dom);
+    expect($xpath->query('//*[@role="tab"]')->length === 6, 'Each accordion needs two section buttons.');
+    expect($xpath->query('//*[@data-academic-panel="results" and @hidden]')->length === 3, 'Result panels must start hidden.');
+    expect($xpath->query('//*[@data-academic-panel="qualification"]//*[contains(@name,"[schoolname]")]')->length === 3, 'Qualification fields missing from their panel.');
+    expect($xpath->query('//*[@data-academic-panel="qualification"]//*[contains(@name,"[subjects]")]')->length === 0, 'Subject fields leaked into qualification panel.');
+    expect($xpath->query('//*[@data-academic-panel="results"]//*[contains(@name,"[subjects]")]')->length > 0, 'Subject fields missing from results panel.');
+    expect($xpath->query('//*[@data-academic-panel="results"]//input[@disabled] | //*[@data-academic-panel="results"]//select[@disabled]')->length === 0, 'Hidden result values must remain enabled for draft retention.');
     $ids = []; foreach ($dom->getElementsByTagName('*') as $node) { if ($node->hasAttribute('id')) { $ids[] = $node->getAttribute('id'); } }
     expect(count($ids) === count(array_unique($ids)), 'Duplicate input ids across accordions.');
     expect(str_contains($html, 'qualifications[' . $selection['items'][0]['id'] . '][schoolname]'), 'Section input not scoped.');
