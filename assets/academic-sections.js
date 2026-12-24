@@ -52,9 +52,20 @@
     document.querySelectorAll('[data-qualification]').forEach(function (section) {
         var tabs = Array.from(section.querySelectorAll('[data-academic-tab]'));
         var panels = Array.from(section.querySelectorAll('[data-academic-panel]'));
-        if (!tabs.length) { return; }
+        var sketch = section.dataset.layout === 'sketch';
+        if (!tabs.length && !sketch) { return; }
+
+        function revealQualification() {
+            if (sketch) { document.getElementById(section.getAttribute('aria-labelledby')).click(); }
+            else { section.open = true; }
+        }
 
         function activate(name) {
+            if (sketch) {
+                var results = section.querySelector('details[data-academic-panel="results"]');
+                if (name === 'results' && results) { results.open = true; }
+                return;
+            }
             tabs.forEach(function (tab) {
                 var active = tab.dataset.academicTab === name;
                 tab.setAttribute('aria-selected', String(active));
@@ -84,7 +95,7 @@
             var panel = event.target.closest('[data-academic-panel]');
             if (!panel) { return; }
             activate(panel.dataset.academicPanel);
-            section.open = true;
+            revealQualification();
             event.target.focus();
         }, true);
 
@@ -93,8 +104,8 @@
             activate(error.panel);
             if (!focusedError) {
                 focusedError = true;
-                section.open = true;
-                var target = error.target && !error.target.disabled ? error.target : tabs.find(function (tab) { return tab.dataset.academicTab === error.panel; });
+                revealQualification();
+                var target = error.target && !error.target.disabled && error.target.type !== 'hidden' ? error.target : (sketch ? document.getElementById(section.getAttribute('aria-labelledby')) : tabs.find(function (tab) { return tab.dataset.academicTab === error.panel; }));
                 target.setAttribute('aria-invalid', 'true');
                 target.focus();
             }

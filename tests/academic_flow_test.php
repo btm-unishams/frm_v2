@@ -116,7 +116,7 @@ $flowTests['SPM grade refresh preserves other details and applies chosen year sc
     expect($section['grades'][0]['nilaigred'] === '1', 'Grade refresh ignored examination year.');
     expect(frm_v2_academic_records($pdo, 'AP1') === [], 'Grade refresh wrote academic data.');
 };
-$flowTests['both pages render without detailed fields on selection and with unique accordion form inputs'] = function () {
+$flowTests['selection and sketch detail pages render isolated qualification panels and result disclosures'] = function () {
     [$pdo, $app, $state] = flow_fixture();
     flow_submit(['selectQualifications' => '1', 'exams' => ['SPM', 'STAM'], 'higher' => [['level' => 'DIP']]]);
     $_SERVER['REQUEST_METHOD'] = 'GET'; $_GET = [];
@@ -128,7 +128,7 @@ $flowTests['both pages render without detailed fields on selection and with uniq
     $_GET = ['step' => 'details']; frm_v2_education_flow_handler([], 'education');
     extract($GLOBALS['academic_rendered']['data']);
     ob_start(); include FRM_V2_VIEWS_PATH . '/education/details.php'; $html = ob_get_clean();
-    expect(substr_count($html, '<details class="qualification-accordion"') === 3, 'Wrong accordion count.');
+    expect(substr_count($html, 'class="qualification-view"') === 3, 'Wrong qualification panel count.');
     expect(!str_contains($html, '>STPM</span>'), 'Unselected exam displayed.');
     $dom = new DOMDocument();
     $previousLibxmlMode = libxml_use_internal_errors(true);
@@ -137,8 +137,13 @@ $flowTests['both pages render without detailed fields on selection and with uniq
     libxml_use_internal_errors($previousLibxmlMode);
     expect($dom->getElementsByTagName('form')->length === 1, 'Nested or duplicate forms rendered.');
     $xpath = new DOMXPath($dom);
-    expect($xpath->query('//*[@role="tab"]')->length === 6, 'Each accordion needs two section buttons.');
-    expect($xpath->query('//*[@data-academic-panel="results" and @hidden]')->length === 3, 'Result panels must start hidden.');
+    expect($xpath->query('//*[@role="tab" and @data-qualification-choice]')->length === 3, 'Each qualification needs a top navigation button.');
+    expect($xpath->query('//*[@role="tabpanel" and @data-layout="sketch" and not(@hidden)]')->length === 1, 'Exactly one qualification panel must be visible.');
+    expect($xpath->query('//details[@data-academic-panel="results" and not(@open)]')->length === 3, 'Result disclosures must start collapsed.');
+    expect($xpath->query('//*[@data-academic-tab]')->length === 0, 'Old two-button section navigation still rendered.');
+    $diplomaId = $selection['items'][2]['id'];
+    expect($xpath->query('//*[@id="qualification-view-' . $diplomaId . '"]//details/summary[contains(.,"Semester")]')->length === 1, 'Higher qualification must show semester details.');
+    expect($xpath->query('//*[@id="qualification-view-' . $diplomaId . '"]//*[contains(@name,"[subjects]")]')->length === 0, 'Higher qualification displayed subject fields.');
     expect($xpath->query('//*[@data-academic-panel="qualification"]//*[contains(@name,"[schoolname]")]')->length === 3, 'Qualification fields missing from their panel.');
     expect($xpath->query('//*[@data-academic-panel="qualification"]//*[contains(@name,"[subjects]")]')->length === 0, 'Subject fields leaked into qualification panel.');
     expect($xpath->query('//*[@data-academic-panel="results"]//*[contains(@name,"[subjects]")]')->length > 0, 'Subject fields missing from results panel.');
@@ -148,7 +153,8 @@ $flowTests['both pages render without detailed fields on selection and with uniq
     expect(str_contains($html, 'qualifications[' . $selection['items'][0]['id'] . '][schoolname]'), 'Section input not scoped.');
     $_SESSION['welcome_lang'] = 'en';
     ob_start(); include FRM_V2_VIEWS_PATH . '/education/details.php'; $englishHtml = ob_get_clean();
-    expect(str_contains($englishHtml, 'Change Qualification Selection') && str_contains($englishHtml, 'Not started'), 'English details missing.');
+    expect(str_contains($englishHtml, 'Change Qualification Selection') && str_contains($englishHtml, 'Not complete'), 'English details missing.');
+    expect(str_contains($englishHtml, 'id="subject-search"'), 'Searchable subject picker missing.');
 };
 $flowTests['forged stale CSRF and truncated submissions cannot alter saved records'] = function () {
     [$pdo, $app, $state] = flow_fixture();

@@ -184,3 +184,50 @@
     .academic-details .subject-row-actions { grid-column: 1; grid-row: 3; justify-content: flex-end; }
     .academic-details .academic-section-actions button { width: 100%; }
 }
+
+/* Academic achievement layout: qualification buttons and one detail panel. */
+.qualification-picker { display: flex; flex-wrap: wrap; gap: 16px; margin: 8px 0 24px; }
+.qualification-picker button { display: flex; align-items: center; gap: 12px; min-height: 76px; min-width: 152px; max-width: 100%; flex: 0 1 auto; text-align: left; padding: 16px 20px; border: 1px solid #c4b2db; background: #f8f4fd; color: var(--secondary); border-radius: 12px; }
+.qualification-picker button[aria-selected="true"] { color: white; background: var(--link); border-color: var(--link); }
+.qualification-picker button:hover { border-color: var(--link); background: #eee5f8; color: var(--secondary); }
+.qualification-picker button[aria-selected="true"]:hover { background: #593391; color: white; }
+.qualification-picker button strong { display: block; font-size: 15px; overflow-wrap: anywhere; }
+.qualification-picker button small { display: block; margin-top: 4px; font-size: 12px; font-weight: normal; }
+.qualification-dot { width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0; border: 2px solid rgba(0,0,0,.14); }
+.dot-complete { background: #69b665; }
+.dot-incomplete { background: #f2a13a; }
+.dot-empty { background: #e26363; }
+.qualification-view { min-width: 0; border: 1px solid var(--border); border-radius: 10px; padding: 24px; }
+.qualification-view[hidden] { display: none !important; }
+.qualification-view-title { display: inline-block; margin: 0 0 20px; padding: 6px 12px; background: var(--tint); color: var(--link); font-size: 16px; border-radius: 5px; }
+.academic-details .qualification-view .academic-editor { margin: 0; padding: 0; border: 0; }
+.qualification-view .academic-editor > legend { display: none; }
+.academic-details .qualification-view .academic-section-title { font-size: 17px; margin: 0 0 16px; }
+.academic-result-details { margin: 24px 0 0; border-top: 1px solid #e7e1ed; padding-top: 16px; }
+.academic-result-details > summary { display: flex; align-items: center; gap: 8px; padding: 8px 0; list-style: none; cursor: pointer; font-size: 16px; font-weight: 600; }
+.academic-result-details > summary::-webkit-details-marker { display: none; }
+.academic-result-details > summary:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
+.result-count { font-weight: normal; color: var(--muted); }
+.result-chevron { margin-left: auto; color: var(--link); }
+.academic-result-details[open] .result-chevron { transform: rotate(180deg); }
+.academic-result-content { padding-top: 16px; }
+.result-add-button { margin-top: 12px; }
+.subject-picker-dialog { width: min(620px, calc(100% - 24px)); max-height: 80vh; padding: 24px; border: 1px solid var(--border); border-radius: 14px; color: var(--text); background: white; }
+.subject-picker-dialog::backdrop { background: rgba(45,28,65,.4); }
+.subject-picker-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.subject-picker-heading h2 { margin: 0; font-size: 20px; }
+.subject-picker-heading button { padding: 4px 12px; background: white; color: var(--muted); border-color: var(--border); min-height: 40px; font-size: 24px; }
+.subject-picker-dialog label { display: block; font-size: 14px; margin-bottom: 8px; }
+.subject-picker-dialog input { display: block; width: 100%; min-height: 46px; padding: 10px 12px; font: inherit; }
+.subject-picker-dialog [data-search-count] { font-size: 13px; color: var(--muted); }
+.subject-search-results { display: grid; gap: 8px; max-height: 42vh; overflow-y: auto; }
+.subject-search-results button { text-align: left; background: white; border-color: var(--border); color: var(--text); min-height: 44px; font-size: 14px; }
+.subject-search-results button:hover { background: var(--tint); color: var(--link); }
+@media (max-width: 650px) {
+    .qualification-picker { gap: 8px; margin-bottom: 16px; }
+    .qualification-picker button { flex: 1 1 calc(50% - 8px); min-width: 0; padding: 12px; gap: 8px; }
+    .qualification-view { padding: 18px 14px; }
+    .subject-picker-dialog { padding: 18px; }
+}
+.academic-details .academic-footer button:only-child { background: var(--primary); color: white; border-color: var(--primary); }
+.academic-details .academic-footer button:only-child:hover { background: var(--link); }

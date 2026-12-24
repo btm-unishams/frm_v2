@@ -87,6 +87,8 @@ $updateTests['saved subject renders as text with grade update delete and compuls
     expect($xpath->query('//button[@name="subjectDelete"]')->length === 4, 'Missing row Delete actions.');
     expect($xpath->query('//*[contains(@class,"subject-compulsory")]')->length === 4 && str_contains($html, 'Wajib'), 'Compulsory rows not identified.');
     expect(str_contains($html, 'name="saveQualification"') && !str_contains($html, 'name="saveDetails"'), 'Qualification action not separate.');
+    expect(str_contains($html, 'class="result-count">(4)'), 'Saved subject count is incorrect.');
+    expect(str_contains($html, 'dot-complete'), 'Validated completion indicator missing.');
 };
 
 $updateTests['pre-existing session drafts acquire saved row identities without losing edited grades'] = function () {

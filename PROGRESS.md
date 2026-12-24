@@ -165,7 +165,27 @@ implemented features below are not a claim that production testing has passed.
   saves, rendered row actions, and session compatibility. Live MySQL concurrency
   and browser verification remain pending.
 
-## Original documentation verification
+## Academic achievement layout based on the supplied sketch
+
+- Qualification buttons now appear across the top of the detail page. Exactly
+  one qualification panel is visible at a time, with keyboard navigation support.
+- Existing validation-based statuses drive green Complete, amber Partially complete,
+  and red Not complete indicators; matching text labels remain visible.
+- Achievement details remain visible in the active panel. Subject results are
+  collapsed behind a clickable heading that shows the number of saved subjects.
+  Higher qualifications show semester results in place of the subject list.
+- Add Subject opens a text-search picker using the existing reference choices.
+  Saved subjects are excluded; searching a pending compulsory subject focuses its
+  existing grade row instead of creating a duplicate. Selected subjects are added
+  to the existing row form, preserving the independent Add/Update/Delete actions.
+- Switching qualification panels only changes visibility. Existing row identities,
+  input values, ownership checks, grade mapping, save functions and validations
+  remain unchanged. Validation errors reveal the relevant qualification/results.
+- Thirty PHP regression groups and eight JavaScript unit checks passed, alongside
+  PHP/JavaScript syntax checks. Live browser and production database verification
+  remain pending; no deployment was performed.
+
+## Initial documentation review
 
 Git status, remote configuration, tracked files, commit history, and relevant
 source files were inspected. No application execution, PHP lint, database writes,
