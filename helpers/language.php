@@ -27,6 +27,8 @@ function frm_v2_t($text)
         'Declaration'=>'Pengakuan', 'Survey'=>'Soal selidik', 'Language'=>'Bahasa',
         'Application Status'=>'Status permohonan', 'Offer Acceptance'=>'Penerimaan tawaran',
         'Open Programmes'=>'Program yang dibuka', 'Apply'=>'Mohon', '[Applied]'=>'[Telah dimohon]',
+        'Choose an open intake and programme. If your previous intake has ended, a new application will be created and your application history will be retained.'=>'Pilih sesi kemasukan dan program yang dibuka. Jika sesi terdahulu telah tamat, permohonan baharu akan diwujudkan dan sejarah permohonan anda dikekalkan.',
+        'You have an application whose intake has not ended, or its closing date could not be verified. Continue your application or contact admin to check the intake.'=>'Anda mempunyai permohonan bagi sesi yang belum tamat, atau tarikh tutupnya tidak dapat disahkan. Teruskan permohonan anda atau hubungi pentadbir untuk semakan sesi.',
         'Please choose one available intake to continue your application. After an intake is assigned, changes must be handled by admin.'=>'Sila pilih sesi kemasukan untuk meneruskan permohonan. Sebarang perubahan selepas pemilihan perlu diuruskan oleh pentadbir.',
         'Your application already has an assigned intake. Please contact admin if the intake needs to be changed.'=>'Sesi kemasukan telah ditetapkan untuk permohonan anda. Sila hubungi pentadbir untuk menukarnya.',
         'No active intake is currently available.'=>'Tiada sesi kemasukan aktif buat masa ini.',

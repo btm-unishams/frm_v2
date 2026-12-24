@@ -15,13 +15,8 @@ function frm_v2_intake_handler($handler, $route)
             frm_v2_response_redirect('index.php?route=login');
         }
 
-        if (isset($_GET['sirimohon'])) {
-            $_SESSION['siri_mohon'] = (string) $_GET['sirimohon'];
-        }
-
-        if (!isset($_SESSION['siri_mohon']) || $_SESSION['siri_mohon'] === '') {
-            $_SESSION['siri_mohon'] = frm_v2_intake_latest_sirimohon($idMohon);
-        }
+        // Application ownership and reapplication eligibility come from the database.
+        $_SESSION['siri_mohon'] = frm_v2_intake_latest_sirimohon($idMohon);
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!frm_v2_csrf_verify()) {
@@ -72,24 +67,32 @@ function frm_v2_intake_confirm_programme($idMohon, $intake, $programme)
     $pdo = frm_v2_pdo('kuin_app');
     $pdo->beginTransaction();
     try {
-        $stmt = $pdo->prepare('SELECT sirimohon FROM iform_bio WHERE id_mohon = :owner ORDER BY dt_add DESC LIMIT 1 FOR UPDATE');
+        // Serialise submissions for this owner, including submissions from other tabs.
+        $stmt = $pdo->prepare('SELECT id_mohon FROM iform_login WHERE id_mohon = :owner FOR UPDATE');
         $stmt->execute(array(':owner' => $idMohon));
-        $bio = $stmt->fetch();
+        if (!$stmt->fetch()) { throw new Exception('Applicant account not found.'); }
+        $applications = frm_v2_intake_applications($pdo, $idMohon, true);
+        $bio = $applications ? $applications[0] : false;
         if (!$bio) { throw new Exception('Applicant record not found.'); }
         $oldSiri = (string) $bio['sirimohon'];
         // A repeated submission must not allocate another number or insert another choice.
-        if ($oldSiri !== '' && substr($oldSiri, 0, 3) !== 'NEW') {
+        foreach ($applications as $application) {
+            if (!frm_v2_intake_is_current_intake($application['sirimohon'], $intake)) { continue; }
+            $existingSiri = $application['sirimohon'];
             $stmt = $pdo->prepare('SELECT 1 FROM prog_mohon WHERE id_mohon = :owner AND siri_mohon = :siri AND kod_prog = :programme AND pilihan = 1 LIMIT 1');
-            $stmt->execute(array(':owner'=>$idMohon, ':siri'=>$oldSiri, ':programme'=>$programme));
-            if (frm_v2_intake_is_current_intake($oldSiri, $intake) && $stmt->fetch()) {
+            $stmt->execute(array(':owner'=>$idMohon, ':siri'=>$existingSiri, ':programme'=>$programme));
+            if ($stmt->fetch()) {
                 $pdo->commit();
-                $_SESSION['siri_mohon'] = $oldSiri;
+                $_SESSION['siri_mohon'] = $existingSiri;
                 return;
             }
-            throw new Exception('Applicant already has an assigned intake.');
+            throw new Exception('Applicant already has an application in this intake.');
+        }
+        $today = date('Y-m-d');
+        if (!frm_v2_intake_allow_apply($applications, $today)) {
+            throw new Exception('Existing application intake has not ended or cannot be verified.');
         }
         $siri = frm_v2_intake_get_siri_for_update($pdo, $intake);
-        $today = date('Y-m-d');
         if (!$siri || (string) $siri['aktif'] !== '1' || $today < substr($siri['tarikh_mula'], 0, 10) || $today > substr($siri['tarikh_tamat'], 0, 10)) {
             throw new Exception('Intake is no longer open.');
         }
@@ -100,9 +103,14 @@ function frm_v2_intake_confirm_programme($idMohon, $intake, $programme)
         $stmt = $pdo->prepare('SELECT 1 FROM iform_bio WHERE sirimohon = :siri LIMIT 1');
         $stmt->execute(array(':siri'=>$newSiri));
         if ($stmt->fetch()) { throw new Exception('Application number already used.'); }
-        $stmt = $pdo->prepare('UPDATE iform_bio SET sirimohon = :new_siri WHERE id_mohon = :owner AND sirimohon = :old_siri');
-        $stmt->execute(array(':new_siri'=>$newSiri, ':owner'=>$idMohon, ':old_siri'=>$oldSiri));
-        if ($stmt->rowCount() !== 1) { throw new Exception('Ambiguous applicant record.'); }
+        if ($oldSiri === '' || substr($oldSiri, 0, 3) === 'NEW') {
+            $stmt = $pdo->prepare('UPDATE iform_bio SET sirimohon = :new_siri WHERE id_mohon = :owner AND sirimohon = :old_siri');
+            $stmt->execute(array(':new_siri'=>$newSiri, ':owner'=>$idMohon, ':old_siri'=>$oldSiri));
+            if ($stmt->rowCount() !== 1) { throw new Exception('Ambiguous applicant record.'); }
+        } else {
+            // Preserve the old application and its outcome; copy personal details only.
+            frm_v2_intake_clone_bio($pdo, $newSiri, $idMohon, $bio);
+        }
         $stmt = $pdo->prepare('INSERT INTO prog_mohon (id_mohon, siri_mohon, kod_prog, pilihan) VALUES (:owner, :siri, :programme, 1)');
         $stmt->execute(array(':owner'=>$idMohon, ':siri'=>$newSiri, ':programme'=>$programme));
         frm_v2_intake_increment_siri($pdo, $intake);
@@ -131,10 +139,12 @@ function frm_v2_intake_default_data($handler, $route)
 
 function frm_v2_intake_build_page($data, $idMohon)
 {
-    $sirimohon = isset($_SESSION['siri_mohon']) ? $_SESSION['siri_mohon'] : '';
+    $applications = frm_v2_intake_applications(frm_v2_pdo('kuin_app'), $idMohon);
+    $sirimohon = $applications ? $applications[0]['sirimohon'] : '';
+    $_SESSION['siri_mohon'] = $sirimohon;
     $today = date('Y-m-d');
 
-    $allowApply = frm_v2_intake_allow_apply($sirimohon, $today);
+    $allowApply = frm_v2_intake_allow_apply($applications, $today);
     $intakes = frm_v2_intake_open_intakes($today);
 
     foreach ($intakes as $index => $intake) {
@@ -158,23 +168,26 @@ function frm_v2_intake_build_page($data, $idMohon)
     return $data;
 }
 
-function frm_v2_intake_allow_apply($sirimohon, $today)
+function frm_v2_intake_applications($pdo, $idMohon, $lock = false)
 {
-    if ($sirimohon === '') {
-        return true;
-    }
+    $stmt = $pdo->prepare('SELECT b.*, s.tarikh_tamat AS intake_closes
+        FROM iform_bio b LEFT JOIN siri_mohon s ON s.sesi_intake = SUBSTR(b.sirimohon, 2, 3)
+        WHERE b.id_mohon = :owner ORDER BY b.dt_add DESC, b.sirimohon DESC' . ($lock ? ' FOR UPDATE' : ''));
+    $stmt->execute(array(':owner' => $idMohon));
+    return $stmt->fetchAll();
+}
 
-    if (substr($sirimohon, 0, 3) === 'NEW') {
-        return true;
+function frm_v2_intake_allow_apply($applications, $today)
+{
+    foreach ($applications as $application) {
+        $siri = (string) $application['sirimohon'];
+        if ($siri === '' || substr($siri, 0, 3) === 'NEW') { continue; }
+        $closes = isset($application['intake_closes']) ? substr($application['intake_closes'], 0, 10) : '';
+        // Unknown dates must not silently authorise a second application.
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $closes);
+        if (!$date || $date->format('Y-m-d') !== $closes || $closes >= $today) { return false; }
     }
-
-    /*
-     * v2 business rule:
-     * Applicants can assign one intake only. Once sirimohon is no longer NEW_*,
-     * any intake change must be handled by admin to avoid duplicate offers and
-     * unstable intake statistics.
-     */
-    return false;
+    return true;
 }
 
 function frm_v2_intake_open_intakes($today)
@@ -227,58 +240,6 @@ function frm_v2_intake_is_current_intake($sirimohon, $sesiIntake)
     return substr($sirimohon, 1, 3) === (string) $sesiIntake;
 }
 
-function frm_v2_intake_apply($idMohon)
-{
-    $sesiIntake = isset($_POST['sesi_intake']) ? trim((string) $_POST['sesi_intake']) : '';
-    $sirimohonTemp = isset($_POST['siri_mohon']) ? trim((string) $_POST['siri_mohon']) : '';
-
-    if ($sesiIntake === '') {
-        throw new Exception('Missing intake.');
-    }
-
-    if ($sirimohonTemp === '') {
-        $sirimohonTemp = isset($_SESSION['siri_mohon']) ? $_SESSION['siri_mohon'] : '';
-    }
-
-    $pdo = frm_v2_pdo('kuin_app');
-    $pdo->beginTransaction();
-
-    try {
-        if ($sirimohonTemp !== '' && substr($sirimohonTemp, 0, 3) !== 'NEW') {
-            throw new Exception('Applicant already has an assigned intake. Admin action is required to change intake.');
-        }
-
-        $siri = frm_v2_intake_get_siri_for_update($pdo, $sesiIntake);
-
-        if (!$siri) {
-            throw new Exception('Selected intake was not found.');
-        }
-
-        $newSirimohon = $siri['huruf'] . $siri['sesi_intake'] . $siri['no_siri'];
-        $checkSiriIntake = $siri['huruf'] . $siri['sesi_intake'];
-        $checkSiriApp = substr($sirimohonTemp, 0, 4);
-
-        if ($checkSiriApp !== $checkSiriIntake) {
-            frm_v2_intake_increment_siri($pdo, $siri['sesi_intake']);
-            $_SESSION['siri_mohon'] = $newSirimohon;
-
-            frm_v2_intake_update_new_bio($pdo, $newSirimohon, $sirimohonTemp);
-
-            if (isset($_SESSION['user_agent']) && $_SESSION['user_agent'] !== '') {
-                frm_v2_intake_update_agent($pdo, $_SESSION['user_agent'], $_SESSION['siri_mohon']);
-            }
-        }
-
-        $pdo->commit();
-    } catch (Exception $e) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
-        }
-
-        throw $e;
-    }
-}
-
 function frm_v2_intake_get_siri_for_update($pdo, $sesiIntake)
 {
     $stmt = $pdo->prepare(
@@ -302,19 +263,6 @@ function frm_v2_intake_increment_siri($pdo, $sesiIntake)
          WHERE sesi_intake = :sesi_intake'
     );
     $stmt->execute(array(':sesi_intake' => $sesiIntake));
-}
-
-function frm_v2_intake_update_new_bio($pdo, $newSirimohon, $oldSirimohon)
-{
-    $stmt = $pdo->prepare(
-        'UPDATE iform_bio
-         SET sirimohon = :new_sirimohon
-         WHERE sirimohon = :old_sirimohon'
-    );
-    $stmt->execute(array(
-        ':new_sirimohon' => $newSirimohon,
-        ':old_sirimohon' => $oldSirimohon
-    ));
 }
 
 function frm_v2_intake_find_existing_application($pdo, $idMohon, $checkSiriIntake)
@@ -370,7 +318,7 @@ function frm_v2_intake_clone_bio($pdo, $newSirimohon, $idMohon, $sourceBio)
         'p_add1', 'p_add2', 'p_town', 'p_state', 'p_country', 'p_postcode',
         's_add1', 's_add2', 's_town', 's_state', 's_postcode', 's_country',
         'bstate', 'dob', 'nationality', 'countrycitizen', 'gender', 'race',
-        'religion', 'disability', 'marital', 'email', 'bumi', 'user_add', 'dt_add'
+        'religion', 'disability', 'marital', 'email', 'bumi', 'user_add', 'dt_add', 'status_mohon'
     );
 
     $placeholders = array();
@@ -387,7 +335,8 @@ function frm_v2_intake_clone_bio($pdo, $newSirimohon, $idMohon, $sourceBio)
         ':sirimohon' => $newSirimohon,
         ':id_mohon' => $idMohon,
         ':user_add' => isset($_SESSION['user']) ? $_SESSION['user'] : '',
-        ':dt_add' => date('Y-m-d H:i:s')
+        ':dt_add' => date('Y-m-d H:i:s'),
+        ':status_mohon' => 'INC'
     );
 
     foreach ($columns as $column) {

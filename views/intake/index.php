@@ -5,185 +5,163 @@ if (!defined('FRM_V2')) {
 }
 
 $pageTitle = isset($title) ? $title : 'Intake Selection';
-$routeName = isset($route) ? $route : 'intake';
-$idMohon = isset($id_mohon) ? $id_mohon : '';
+$routeName = 'intake';
 $sirimohon = isset($siri_mohon) ? $siri_mohon : '';
-$allowApply = isset($allow_apply) ? $allow_apply : false;
+$allowApply = !empty($allow_apply);
 $intakes = isset($intakes) && is_array($intakes) ? $intakes : array();
-$messageText = isset($message) ? $message : '';
-$errorText = isset($error) ? $error : '';
+$isEnglish = frm_v2_language() === 'en';
+$availableIntakes = array();
+$catalogue = array();
+foreach ($intakes as $intake) {
+    if (empty($intake['on_app']) || empty($intake['programmes'])) { continue; }
+    $code = (string) $intake['sesi_intake'];
+    $availableIntakes[$code] = $intake;
+    $catalogue[$code] = array(
+        'closing' => ($isEnglish ? 'Closing date: ' : 'Tarikh tutup: ') . date('d/m/Y', strtotime($intake['tarikh_tamat'])),
+        'programmes' => array()
+    );
+    foreach ($intake['programmes'] as $programme) {
+        $catalogue[$code]['programmes'][] = array(
+            'code' => (string) $programme['kod_prog'],
+            'name' => $programme[$isEnglish ? 'namaprog_eng' : 'namaprog_bm']
+        );
+    }
+}
+$postedIntake = isset($_POST['sesi_intake']) && is_string($_POST['sesi_intake']) ? $_POST['sesi_intake'] : '';
+$selectedIntake = isset($availableIntakes[$postedIntake]) ? $postedIntake : '';
+if ($selectedIntake === '' && count($availableIntakes) === 1) {
+    $selectedIntake = (string) array_key_first($availableIntakes);
+}
+$postedProgramme = isset($_POST['kod_prog']) && is_string($_POST['kod_prog']) ? $_POST['kod_prog'] : '';
 ?>
 <!DOCTYPE html>
-<html lang="<?php echo frm_v2_language() === 'en' ? 'en' : 'ms'; ?>">
+<html lang="<?php echo $isEnglish ? 'en' : 'ms'; ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo frm_v2_e(frm_v2_t($pageTitle)); ?></title>
+    <link rel="stylesheet" href="assets/theme.css?v=<?php echo filemtime(FRM_V2_BASE_PATH . '/assets/theme.css'); ?>">
     <style>
-        body {
-            margin: 0;
-            font-family: Arial, Helvetica, sans-serif;
-            color: var(--text);
-            background: var(--background);
-        }
-        .page {
-            max-width: 980px;
-            margin: 32px auto;
-            background: var(--surface);
-            border: 1px solid var(--border);
-            padding: 24px;
-        }
-        .topbar {
-            display: table;
-            width: 100%;
-            border-bottom: 1px solid var(--border);
-            padding-bottom: 16px;
-            margin-bottom: 20px;
-        }
-        .topbar-title,
-        .topbar-action {
-            display: table-cell;
-            vertical-align: middle;
-        }
-        .topbar-action {
-            text-align: right;
-        }
-        h1 {
-            margin: 0;
-            font-size: 22px;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-        th,
-        td {
-            border: 1px solid var(--border);
-            padding: 8px;
-            vertical-align: top;
-        }
-        th {
-            background: var(--tint);
-        }
-        .message {
-            background: var(--success-bg);
-            border: 1px solid var(--success-border);
-            padding: 12px;
-            margin-bottom: 16px;
-        }
-        .error {
-            background: var(--danger-bg);
-            border: 1px solid var(--danger-border);
-            padding: 12px;
-            margin-bottom: 16px;
-        }
-        .muted {
-            color: var(--muted);
-            font-size: 13px;
-        }
-        .applied {
-            color: var(--danger);
-            font-weight: bold;
-        }
-        .actions {
-            margin-top: 18px;
-            text-align: center;
+        body { margin: 0; font-family: Arial, Helvetica, sans-serif; }
+        .intake-page { max-width: 760px; margin: 36px auto; padding: 32px; background: var(--surface); border: 1px solid var(--border); border-top: 4px solid var(--primary); border-radius: 18px; box-shadow: 0 12px 40px rgba(59,50,74,.06); }
+        .intake-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; margin-bottom: 26px; }
+        .intake-heading h1 { margin: 0; font-size: 26px; line-height: 1.3; }
+        .intake-heading a { white-space: nowrap; font-size: 13px; padding-top: 5px; }
+        .intake-intro { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
+        .intake-field { margin-bottom: 24px; min-width: 0; }
+        .intake-field label { display: block; font-size: 14px; font-weight: bold; margin-bottom: 8px; }
+        .intake-field select { display: block; width: 100%; max-width: 100%; min-height: 48px; padding: 10px 36px 10px 12px; font-size: 14px; }
+        .intake-field select:disabled { background: #f6f4f8; color: var(--muted); cursor: not-allowed; }
+        .intake-help { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+        .intake-selection { margin: 10px 0 0; font-size: 14px; overflow-wrap: anywhere; color: var(--link); }
+        .intake-footer { border-top: 1px solid var(--border); padding-top: 22px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+        .intake-footer p { margin: 0; font-size: 12px; color: var(--muted); max-width: 400px; }
+        .intake-footer button { flex-shrink: 0; min-width: 140px; }
+        .intake-footer button:disabled { opacity: .5; cursor: not-allowed; }
+        .intake-alert { padding: 14px 16px; margin-bottom: 22px; border: 1px solid var(--border); border-radius: 10px; font-size: 14px; }
+        .intake-alert.error { background: var(--danger-bg); border-color: var(--danger-border); }
+        .intake-alert.success { background: var(--success-bg); border-color: var(--success-border); }
+        .intake-page .notice { padding: 20px; background: var(--tint); border-radius: 12px; }
+        .intake-page .notice button { margin: 4px 8px 4px 0; }
+        @media (max-width: 600px) {
+            .intake-page { margin: 20px 12px; padding: 22px 18px; }
+            .intake-heading { flex-direction: column; gap: 10px; }
+            .intake-heading h1 { font-size: 23px; }
+            .intake-footer { flex-direction: column; align-items: stretch; }
+            .intake-footer button { width: 100%; }
         }
     </style>
-<link rel="stylesheet" href="assets/theme.css?v=<?php echo filemtime(FRM_V2_BASE_PATH . '/assets/theme.css'); ?>">
 </head>
-<body><?php require FRM_V2_VIEWS_PATH . '/layouts/header.php'; ?>
-    <main class="page">
-<?php require FRM_V2_VIEWS_PATH . '/layouts/pending-selection.php'; ?>
-        <div class="topbar">
-            <div class="topbar-title">
-                <h1><?php echo frm_v2_e(frm_v2_t($pageTitle)); ?></h1>
-                
-            </div>
-            <div class="topbar-action">
-                <a href="index.php?route=dashboard"><?php echo frm_v2_e(frm_v2_t('Dashboard')); ?></a>
-                |
-                <a href="index.php?route=logout"><?php echo frm_v2_e(frm_v2_t('Logout')); ?></a>
-            </div>
+<body>
+<?php require FRM_V2_VIEWS_PATH . '/layouts/header.php'; ?>
+<main class="intake-page">
+    <div class="intake-heading">
+        <div>
+            <h1><?php echo frm_v2_e(frm_v2_t($pageTitle)); ?></h1>
+            <p class="intake-intro"><?php echo $isEnglish ? 'Choose your intake and the programme you wish to apply for.' : 'Pilih sesi kemasukan dan program pengajian anda.'; ?></p>
         </div>
+        <a href="index.php?route=dashboard"><?php echo $isEnglish ? 'Back to dashboard' : 'Kembali ke halaman utama'; ?></a>
+    </div>
 
-        <?php if ($messageText !== '') { ?>
-            <div class="message"><?php echo frm_v2_e($messageText); ?></div>
-        <?php } ?>
+    <?php if (!empty($message)) { ?>
+        <div class="intake-alert success" role="status"><?php echo frm_v2_e($message); ?></div>
+    <?php } ?>
+    <?php if (!empty($error)) { ?>
+        <div class="intake-alert error" role="alert"><?php echo frm_v2_e($error); ?></div>
+    <?php } ?>
 
-        <?php if ($errorText !== '') { ?>
-            <div class="error"><?php echo frm_v2_e($errorText); ?></div>
-        <?php } ?>
+    <?php require FRM_V2_VIEWS_PATH . '/layouts/pending-selection.php'; ?>
 
-        <?php if (empty($pending_selection)) { ?>
-        <?php if ($allowApply) { ?>
-            <p><?php echo frm_v2_e(frm_v2_t('Please choose one available intake to continue your application. After an intake is assigned, changes must be handled by admin.')); ?></p>
+    <?php if (empty($pending_selection)) { ?>
+        <?php if (!$allowApply) { ?>
+            <div class="intake-alert"><?php echo frm_v2_e(frm_v2_t('You have an application whose intake has not ended, or its closing date could not be verified. Continue your application or contact admin to check the intake.')); ?></div>
+            <p class="intake-help"><?php echo frm_v2_e(frm_v2_t('Application ID')); ?>: <strong><?php echo frm_v2_e($sirimohon); ?></strong></p>
+            <div class="intake-footer">
+                <p></p>
+                <a href="index.php?route=dashboard"><?php echo $isEnglish ? 'Continue application' : 'Teruskan permohonan'; ?> &rarr;</a>
+            </div>
+        <?php } elseif (!$availableIntakes) { ?>
+            <div class="intake-alert"><?php echo $isEnglish ? 'No intake with available programmes is currently open.' : 'Tiada sesi kemasukan dengan program tersedia yang dibuka buat masa ini.'; ?></div>
         <?php } else { ?>
-            <p><?php echo frm_v2_e(frm_v2_t('Your application already has an assigned intake. Please contact admin if the intake needs to be changed.')); ?></p>
-        <?php } ?>
-
-        <table>
-            <tr>
-                <th width="5%">#</th>
-                <th width="25%"><?php echo frm_v2_e(frm_v2_t('Intake')); ?></th>
-                <th><?php echo frm_v2_e(frm_v2_t('Open Programmes')); ?></th>
-            </tr>
-            <?php if (count($intakes) > 0) {
-                $count = 1;
-                foreach ($intakes as $intake) {
-                    $programmes = isset($intake['programmes']) && is_array($intake['programmes']) ? $intake['programmes'] : array();
-                    $onApp = isset($intake['on_app']) ? $intake['on_app'] : false;
-                    $applied = isset($intake['applied']) ? $intake['applied'] : false;
-                    $sesiIntake = isset($intake['sesi_intake']) ? $intake['sesi_intake'] : '';
-                    $namaIntake = isset($intake['nama_intake']) ? $intake['nama_intake'] : $sesiIntake;
-            ?>
-                <tr>
-                    <td align="center"><?php echo frm_v2_e($count); ?>.</td>
-                    <td>
-                        <?php echo frm_v2_e($namaIntake); ?><br><small><?php echo frm_v2_language() === 'en' ? 'Closing date: ' : 'Tarikh tutup: '; echo frm_v2_e(date('d/m/Y', strtotime($intake['tarikh_tamat']))); ?></small>
-                        <?php if ($applied) { ?>
-                            <div class="applied"><?php echo frm_v2_e(frm_v2_t('[Applied]')); ?></div>
+            <form method="post" action="index.php?route=intake" id="intake-choice-form">
+                <?php echo frm_v2_csrf_field(); ?>
+                <div class="intake-field">
+                    <label for="intake-choice"><?php echo $isEnglish ? 'Intake' : 'Sesi kemasukan'; ?></label>
+                    <select name="sesi_intake" id="intake-choice" required aria-describedby="intake-closing">
+                        <option value=""><?php echo $isEnglish ? 'Select an intake' : 'Pilih sesi kemasukan'; ?></option>
+                        <?php foreach ($availableIntakes as $code => $intake) { ?>
+                            <option value="<?php echo frm_v2_e($code); ?>"<?php echo (string) $code === $selectedIntake ? ' selected' : ''; ?>><?php echo frm_v2_e($intake['nama_intake']); ?></option>
                         <?php } ?>
-                    </td>
-                    <td>
-                        <?php if (count($programmes) > 0) {
-                            foreach ($programmes as $programme) {
-                                $programmeKey = frm_v2_language() === 'en' ? 'namaprog_eng' : 'namaprog_bm';
-                                $programmeName = isset($programme[$programmeKey]) ? $programme[$programmeKey] : '';
-                                if ($onApp) { ?>
-                                    <form method="post" action="index.php?route=intake" style="margin-bottom:12px">
-                                        <?php echo frm_v2_csrf_field(); ?>
-                                        <input type="hidden" name="sesi_intake" value="<?php echo frm_v2_e($sesiIntake); ?>">
-                                        <input type="hidden" name="kod_prog" value="<?php echo frm_v2_e($programme['kod_prog']); ?>">
-                                        <span><?php echo frm_v2_e($programmeName); ?></span>
-                                        <button type="submit" name="chooseProgramme" value="1"><?php echo frm_v2_e(frm_v2_t('Apply')); ?></button>
-                                    </form>
-                                <?php } else { echo frm_v2_e($programmeName) . '<br>'; }
-                            }
-                        } else { ?>
-                            -
-                        <?php } ?>
-                    </td>
-                </tr>
-            <?php
-                    $count++;
+                    </select>
+                    <p class="intake-help" id="intake-closing" aria-live="polite"><?php echo $selectedIntake !== '' ? frm_v2_e($catalogue[$selectedIntake]['closing']) : ''; ?></p>
+                </div>
+                <div class="intake-field">
+                    <label for="programme-choice"><?php echo $isEnglish ? 'Programme of study' : 'Program pengajian'; ?></label>
+                    <select name="kod_prog" id="programme-choice" required aria-describedby="programme-selection"<?php echo $selectedIntake === '' ? ' disabled' : ''; ?>>
+                        <option value=""><?php echo $isEnglish ? 'Select a programme' : 'Pilih program pengajian'; ?></option>
+                        <?php if ($selectedIntake !== '') { foreach ($catalogue[$selectedIntake]['programmes'] as $programme) { ?>
+                            <option value="<?php echo frm_v2_e($programme['code']); ?>"<?php echo $programme['code'] === $postedProgramme ? ' selected' : ''; ?>><?php echo frm_v2_e($programme['name']); ?></option>
+                        <?php } } ?>
+                    </select>
+                    <p class="intake-selection" id="programme-selection" aria-live="polite"></p>
+                </div>
+                <noscript><p><?php echo $isEnglish ? 'Enable JavaScript to update the programme list when changing intake.' : 'Aktifkan JavaScript untuk mengemas kini senarai program apabila menukar sesi kemasukan.'; ?></p></noscript>
+                <div class="intake-footer">
+                    <p><?php echo $isEnglish ? 'Your previous application history will be retained.' : 'Sejarah permohonan terdahulu anda akan dikekalkan.'; ?></p>
+                    <button type="submit" name="chooseProgramme" value="1" id="intake-continue"><?php echo $isEnglish ? 'Continue' : 'Teruskan'; ?> &rarr;</button>
+                </div>
+            </form>
+            <script>
+            (function () {
+                var catalogue = <?php echo json_encode((object) $catalogue, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+                var intake = document.getElementById('intake-choice');
+                var programme = document.getElementById('programme-choice');
+                var closing = document.getElementById('intake-closing');
+                var selection = document.getElementById('programme-selection');
+                var next = document.getElementById('intake-continue');
+                var placeholder = <?php echo json_encode($isEnglish ? 'Select a programme' : 'Pilih program pengajian'); ?>;
+                function updateSelection() {
+                    selection.textContent = programme.value ? programme.options[programme.selectedIndex].textContent : '';
+                    next.disabled = !intake.value || !programme.value;
                 }
-            } else { ?>
-                <tr>
-                    <td colspan="3" align="center"><?php echo frm_v2_e(frm_v2_t('No active intake is currently available.')); ?></td>
-                </tr>
-            <?php } ?>
-        </table>
-
-        <div class="actions">
-            <?php if (!$allowApply) { ?>
-                <p><?php echo frm_v2_e($sirimohon); ?></p>
-                <input type="button" value="<?php echo frm_v2_e(frm_v2_t('Next')); ?>" onclick="window.location.href='index.php?route=dashboard'">
-            <?php } else { ?>
-                <p><?php echo frm_v2_e(frm_v2_t('Please select an intake before continuing.')); ?></p>
-            <?php } ?>
-        </div>
+                intake.addEventListener('change', function () {
+                    var entry = catalogue[intake.value];
+                    programme.replaceChildren(new Option(placeholder, ''));
+                    programme.disabled = !entry;
+                    closing.textContent = entry ? entry.closing : '';
+                    if (entry) {
+                        entry.programmes.forEach(function (item) {
+                            programme.add(new Option(item.name, item.code));
+                        });
+                    }
+                    updateSelection();
+                });
+                programme.addEventListener('change', updateSelection);
+                updateSelection();
+            }());
+            </script>
         <?php } ?>
-    </main>
+    <?php } ?>
+</main>
 </body>
 </html>
