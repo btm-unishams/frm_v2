@@ -23,7 +23,7 @@ function frm_v2_t($text)
         'IC Number'=>'Nombor KP', 'Dashboard'=>'Halaman utama', 'Logout'=>'Log keluar',
         'Applicant Name'=>'Nama pemohon', 'Application ID'=>'ID permohonan', 'Intake'=>'Sesi kemasukan',
         'Intake Selection'=>'Pilihan sesi kemasukan', 'Biodata'=>'Biodata', 'Programme'=>'Program pengajian',
-        'Programme Choice'=>'Pilihan program', 'Education'=>'Pendidikan', 'Attachment'=>'Lampiran',
+        'Programme Choice'=>'Pilihan program', 'Education'=>'Maklumat Akademik', 'Attachment'=>'Lampiran',
         'Declaration'=>'Pengakuan', 'Survey'=>'Soal selidik', 'Language'=>'Bahasa',
         'Application Status'=>'Status permohonan', 'Offer Acceptance'=>'Penerimaan tawaran',
         'Open Programmes'=>'Program yang dibuka', 'Apply'=>'Mohon', '[Applied]'=>'[Telah dimohon]',

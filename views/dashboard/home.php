@@ -53,7 +53,7 @@ $applicantName = isset($applicant_name) ? $applicant_name : '';
                 <a class="application-menu-card" href="index.php?route=<?php echo frm_v2_e($section[0]); ?>">
                     <span class="section-number" aria-hidden="true"><?php echo sprintf('%02d', $index + 1); ?></span>
                     <span class="section-copy"><strong><?php echo frm_v2_e(frm_v2_t($section[1])); ?></strong><span><?php echo frm_v2_e(frm_v2_language() === 'en' ? $section[3] : $section[2]); ?></span>
-                    <?php if (!in_array($section[0], array('intake', 'programme'), true)) { ?><small><?php echo frm_v2_language() === 'en' ? 'In development' : 'Dalam pembangunan'; ?></small><?php } ?></span>
+                    <?php if (!in_array($section[0], array('intake', 'programme', 'education'), true)) { ?><small><?php echo frm_v2_language() === 'en' ? 'In development' : 'Dalam pembangunan'; ?></small><?php } ?></span>
                     <span class="section-arrow" aria-hidden="true">→</span>
                 </a>
             <?php } ?>

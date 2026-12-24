@@ -36,7 +36,7 @@ implemented features below are not a claim that production testing has passed.
 ## Remaining work
 
 - Implement the routes that currently use the generic layout: survey, biodata,
-  education, language, attachments, declaration, application
+  language, attachments, declaration, application
   status, and offer acceptance.
 - Verify the shared `user_frmv2.php` database configuration and required schemas
   in the intended runtime environment.
@@ -82,7 +82,38 @@ implemented features below are not a claim that production testing has passed.
 - Browser preview could not connect to the local development server during the
   earlier check; live browser and MySQL verification remain pending.
 
-## Initial documentation review
+## Academic information (Maklumat Akademik)
+
+- Implemented the education route with local PHP 8.4/PDO code based on the legacy
+  `frm/form_edu_norm.php`, `form_edunorm_other.php`, `form_edunorm_int.php`,
+  `form_edu_medic.php`, the medical reference selectors, and `sem_result.php`.
+- Uses the existing `iform_edu`, `iform_edusubjek`, and `result_sem` records and
+  reference data in `kuinselect`; no table changes or FRM runtime dependency added.
+- Retains applicant-level academic records across intakes, with ownership checks
+  on every load, update, and delete. Application status changes are limited to the
+  current application, preserving historical outcomes and `TRANSFER` status.
+- Includes SPM/SPM(V), STPM, STAM, higher education, international qualifications,
+  and the medical school/pre-university/diploma/degree categories. Medical mode is
+  detected from the current application's ISMPB programme choice.
+- Supports examination year, school/institution, country, qualification/programme,
+  overall result, CGPA/percentage, field of study, subject results and semester GPA.
+- SPM grade references follow the examination year; required subjects, score
+  ranges, duplicate subjects, duplicate semesters and matriculation fields are
+  checked against the corresponding legacy reference data.
+- Saved school qualifications load into the editor. Other qualifications support
+  multiple records. Deleting a qualification also deletes its linked results.
+- Save stays in the editor; Next saves before moving to Language, following the
+  old route. Medical continuation requires school plus a higher qualification.
+  Language remains a separate unfinished module.
+- Fourteen academic regression groups passed, including ownership, CSRF, stale
+  application sessions, year-specific grades, international/medical cases, linked
+  deletion, rollback, escaped view rendering, and Save/Next handling. The existing
+  fourteen intake/programme regression groups also passed. PHP 8.4 lint passed.
+- Actual server schema compatibility, MySQL concurrency/transaction behaviour,
+  browser interactions and deployment remain unverified. No live applicant data
+  was changed, and no commit, push or deployment was performed for this module.
+
+## Initial documentation verification
 
 Git status, remote configuration, tracked files, commit history, and relevant
 source files were inspected. No application execution, PHP lint, database writes,
