@@ -1,0 +1,38 @@
+body { margin: 0; font: 15px/1.55 Arial, Helvetica, sans-serif; color: var(--text); }
+.application-page { max-width: 1060px; margin: 32px auto; padding: 30px; border: 1px solid var(--border); border-top: 4px solid var(--primary); border-radius: 18px; background: var(--surface); }
+.application-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 24px; }
+.application-heading h1 { margin: 0; font-size: 26px; }
+.application-heading p { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
+.application-heading > a { white-space: nowrap; font-size: 13px; padding-top: 8px; }
+.application-help { color: var(--muted); font-size: 13px; }
+.application-alert { padding: 14px 18px; margin-bottom: 22px; background: var(--tint); border: 1px solid var(--border); border-radius: 10px; font-size: 14px; }
+.application-alert.error { background: var(--danger-bg); border-color: var(--danger-border); }
+.intake-offering { display: grid; grid-template-columns: 240px minmax(0, 1fr); border: 1px solid var(--border); border-radius: 12px; margin: 16px 0; overflow: hidden; }
+.intake-offering.selected { border-color: var(--primary); }
+.intake-caption { padding: 22px 18px; background: #faf8fd; }
+.intake-option { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.intake-option input { margin: 5px 0 0; flex-shrink: 0; width: 17px; height: 17px; }
+.intake-option strong { display: block; font-size: 15px; }
+.intake-option small { display: block; margin-top: 6px; color: var(--muted); font-size: 12px; }
+.intake-option .intake-saved { color: var(--link); font-weight: bold; }
+.intake-programmes { padding: 20px 24px; min-width: 0; }
+.intake-programmes h2 { font-size: 13px; margin: 0 0 12px; color: var(--muted); }
+.intake-programmes ul { margin: 0; padding-left: 18px; }
+.intake-programmes li { padding: 3px 0; font-size: 13px; overflow-wrap: anywhere; }
+.application-footer { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--border); }
+.application-next { display: inline-block; text-decoration: none; background: var(--primary); color: white; padding: 10px 22px; border-radius: 8px; }
+.application-next:hover { background: var(--link); color: white; }
+.programme-field { margin: 22px 0; }
+.programme-field label { display: block; font-weight: bold; font-size: 14px; margin-bottom: 8px; }
+.programme-field select { display: block; width: 100%; min-height: 46px; padding: 10px 12px; font-size: 14px; }
+.programme-field small { font-size: 12px; font-weight: normal; color: var(--muted); }
+.programme-full-name { font-size: 13px; margin-top: 8px; color: var(--link); overflow-wrap: anywhere; }
+@media (max-width: 650px) {
+    .application-page { margin: 18px 12px; padding: 20px 16px; }
+    .application-heading { flex-direction: column; gap: 8px; }
+    .application-heading h1 { font-size: 23px; }
+    .intake-offering { grid-template-columns: 1fr; }
+    .intake-caption { padding: 18px; border-bottom: 1px solid var(--border); }
+    .intake-programmes { padding: 18px; }
+    .application-footer { flex-wrap: wrap; }
+}

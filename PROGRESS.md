@@ -15,7 +15,7 @@ implemented features below are not a claim that production testing has passed.
   database transactions, and registration ID locking.
 - Login/logout handlers, session helpers, and authenticated route handling.
 - Applicant dashboard and application history queries scoped to the logged-in applicant.
-- Intake and programme selection handlers, pending selection confirmation, and
+- Separate intake selection and ranked programme choices (1 to 4), with
   application record creation/update logic.
 - Shared PDO database adapter, output escaping, CSRF helpers, and error logging.
 - `health.php`, which returns a basic `OK` response. It does not check database health.
@@ -36,7 +36,7 @@ implemented features below are not a claim that production testing has passed.
 ## Remaining work
 
 - Implement the routes that currently use the generic layout: survey, biodata,
-  programme choice, education, language, attachments, declaration, application
+  education, language, attachments, declaration, application
   status, and offer acceptance.
 - Verify the shared `user_frmv2.php` database configuration and required schemas
   in the intended runtime environment.
@@ -54,27 +54,33 @@ implemented features below are not a claim that production testing has passed.
   ended, based on their recorded closing dates. Closing today still counts as open.
 - Reapplication copies personal details into a new application with status `INC`;
   previous application numbers, outcomes, and programme choices remain intact.
-- Duplicate submissions for the same intake/programme reuse the saved application;
-  another programme cannot create a second application in that intake.
+- Repeated intake selection reuses the saved application number, even when no
+  programme has been selected. Programme choices never allocate application numbers.
 - Eligibility and application ownership are checked in the database, including
   during submission. Unknown historical closing dates require administrative review.
-- PHP 8.4.24 lint passed for the changed PHP source. Nine offline SQLite regression
+- PHP 8.4.24 lint passed for the changed PHP source. Fourteen offline regression
   test groups passed via `php tests/intake_reapply_test.php`, covering preservation,
   date boundaries, duplicate requests, target eligibility, rollback, and ownership.
 - Live MySQL locking, actual applicant records, and browser submission have not
   been verified. These changes have not been deployed or pushed.
 
-## Intake page presentation
+## Confirmed intake and programme workflow
 
-- Replaced the long programme table and repeated Apply buttons with a compact
-  intake/programme selection form and one Continue action.
-- Automatically selects the intake when only one is available. Changing intake
-  resets the programme choice and displays the corresponding closing date.
-- Long selected programme names appear below the field in wrapping text.
-- Added mobile layout rules and retained the existing server submission checks.
-- PHP lint, CLI view rendering, and the existing nine reapplication regression
-  groups passed. Browser preview could not connect to the local development server;
-  visual and interactive browser verification remains pending.
+- The first dashboard section lists open intakes and the programmes offered in
+  each intake. Programme names here are informational, with no programme selection.
+- Selecting an intake immediately submits the selection with CSRF protection,
+  allocates and saves its corresponding `siri_mohon`, and displays the number.
+- No intake is selected automatically, even if only one is available.
+- Next is a navigation link to the programme page. It does not allocate a number
+  or save programme choices.
+- The separate programme page provides choices 1 through 4, populated only from
+  the saved application's intake. Choice 1 is required; choices 2 to 4 are optional.
+- Programme submissions check ownership, intake availability, eligibility,
+  preference order, and duplicate programmes, and save against the existing number.
+- Offline coverage includes both views, immediate allocation, repeated selection,
+  four ranked choices, historical preservation, validation and transaction rollback.
+- Browser preview could not connect to the local development server during the
+  earlier check; live browser and MySQL verification remain pending.
 
 ## Initial documentation review
 

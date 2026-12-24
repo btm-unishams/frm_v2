@@ -77,7 +77,7 @@ function frm_v2_routes()
         ),
         'programme' => array(
             'title' => 'Programme Choice',
-            'view' => 'layouts/base',
+            'handler' => 'frm_v2_programme_handler',
             'auth' => true,
             'old_pages' => array('prog')
         ),

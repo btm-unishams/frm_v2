@@ -42,7 +42,7 @@ $applicantName = isset($applicant_name) ? $applicant_name : '';
             <div class="application-menu">
             <?php
             $sections = array(
-                array('intake', 'Intake', 'Pilih sesi dan program yang ditawarkan.', 'Choose an intake and available programme.'),
+                array('intake', 'Intake', 'Pilih sesi dan lihat program yang ditawarkan.', 'Choose an intake and view its available programmes.'),
                 array('biodata', 'Biodata', 'Maklumat peribadi dan untuk dihubungi.', 'Personal and contact details.'),
                 array('programme', 'Programme', 'Pilihan program pengajian anda.', 'Your study programme choices.'),
                 array('education', 'Education', 'Maklumat kelayakan akademik.', 'Academic qualifications.'),
@@ -53,7 +53,7 @@ $applicantName = isset($applicant_name) ? $applicant_name : '';
                 <a class="application-menu-card" href="index.php?route=<?php echo frm_v2_e($section[0]); ?>">
                     <span class="section-number" aria-hidden="true"><?php echo sprintf('%02d', $index + 1); ?></span>
                     <span class="section-copy"><strong><?php echo frm_v2_e(frm_v2_t($section[1])); ?></strong><span><?php echo frm_v2_e(frm_v2_language() === 'en' ? $section[3] : $section[2]); ?></span>
-                    <?php if ($section[0] !== 'intake') { ?><small><?php echo frm_v2_language() === 'en' ? 'In development' : 'Dalam pembangunan'; ?></small><?php } ?></span>
+                    <?php if (!in_array($section[0], array('intake', 'programme'), true)) { ?><small><?php echo frm_v2_language() === 'en' ? 'In development' : 'Dalam pembangunan'; ?></small><?php } ?></span>
                     <span class="section-arrow" aria-hidden="true">→</span>
                 </a>
             <?php } ?>

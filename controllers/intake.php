@@ -24,13 +24,11 @@ function frm_v2_intake_handler($handler, $route)
             } elseif (isset($_POST['declineSelection'])) {
                 unset($_SESSION['pending_application']);
                 frm_v2_response_redirect('index.php?route=intake');
-            } elseif (isset($_POST['confirmSelection']) || isset($_POST['chooseProgramme'])) {
+            } elseif (isset($_POST['confirmSelection']) || isset($_POST['selectIntake'])) {
                 $pending = isset($_SESSION['pending_application']) ? $_SESSION['pending_application'] : array();
                 $intake = isset($_POST['confirmSelection']) ? (isset($pending['intake']) ? $pending['intake'] : '') : (isset($_POST['sesi_intake']) && is_string($_POST['sesi_intake']) ? $_POST['sesi_intake'] : '');
-                $programme = isset($_POST['confirmSelection']) ? (isset($pending['programme']) ? $pending['programme'] : '') : (isset($_POST['kod_prog']) && is_string($_POST['kod_prog']) ? $_POST['kod_prog'] : '');
-                frm_v2_intake_confirm_programme($idMohon, $intake, $programme);
-                unset($_SESSION['pending_application']);
-                frm_v2_response_redirect('index.php?route=dashboard&application_saved=1');
+                frm_v2_intake_assign($idMohon, $intake);
+                frm_v2_response_redirect('index.php?route=intake&assigned=1');
             }
         }
 
@@ -39,7 +37,6 @@ function frm_v2_intake_handler($handler, $route)
         }
 
         $data = frm_v2_intake_build_page($data, $idMohon);
-        $data['pending_selection'] = frm_v2_pending_selection();
     } catch (Exception $e) {
         frm_v2_log_error('Intake selection failed.', array(
             'id_mohon' => isset($_SESSION['id_mohon']) ? $_SESSION['id_mohon'] : '',
@@ -51,18 +48,17 @@ function frm_v2_intake_handler($handler, $route)
         }
         try {
             $data = frm_v2_intake_build_page($data, $idMohon);
-            $data['pending_selection'] = frm_v2_pending_selection();
         } catch (Exception $ignored) { }
     }
 
     frm_v2_response_view('intake/index', $data);
 }
 
-/** Assign intake and first programme choice atomically, using the logged-in owner. */
-function frm_v2_intake_confirm_programme($idMohon, $intake, $programme)
+/** Selecting an intake allocates its application number, independently of programmes. */
+function frm_v2_intake_assign($idMohon, $intake)
 {
-    if (!is_string($intake) || !is_string($programme) || $intake === '' || $programme === '') {
-        throw new Exception('Missing programme or intake.');
+    if (!is_string($intake) || $intake === '') {
+        throw new Exception('Missing intake.');
     }
     $pdo = frm_v2_pdo('kuin_app');
     $pdo->beginTransaction();
@@ -75,18 +71,13 @@ function frm_v2_intake_confirm_programme($idMohon, $intake, $programme)
         $bio = $applications ? $applications[0] : false;
         if (!$bio) { throw new Exception('Applicant record not found.'); }
         $oldSiri = (string) $bio['sirimohon'];
-        // A repeated submission must not allocate another number or insert another choice.
+        // A repeated selection reuses the existing number, even before programme choice.
         foreach ($applications as $application) {
             if (!frm_v2_intake_is_current_intake($application['sirimohon'], $intake)) { continue; }
             $existingSiri = $application['sirimohon'];
-            $stmt = $pdo->prepare('SELECT 1 FROM prog_mohon WHERE id_mohon = :owner AND siri_mohon = :siri AND kod_prog = :programme AND pilihan = 1 LIMIT 1');
-            $stmt->execute(array(':owner'=>$idMohon, ':siri'=>$existingSiri, ':programme'=>$programme));
-            if ($stmt->fetch()) {
-                $pdo->commit();
-                $_SESSION['siri_mohon'] = $existingSiri;
-                return;
-            }
-            throw new Exception('Applicant already has an application in this intake.');
+            $pdo->commit();
+            $_SESSION['siri_mohon'] = $existingSiri;
+            return $existingSiri;
         }
         $today = date('Y-m-d');
         if (!frm_v2_intake_allow_apply($applications, $today)) {
@@ -96,9 +87,7 @@ function frm_v2_intake_confirm_programme($idMohon, $intake, $programme)
         if (!$siri || (string) $siri['aktif'] !== '1' || $today < substr($siri['tarikh_mula'], 0, 10) || $today > substr($siri['tarikh_tamat'], 0, 10)) {
             throw new Exception('Intake is no longer open.');
         }
-        $stmt = $pdo->prepare('SELECT pi.kod_prog FROM prog_intake pi INNER JOIN kuinsql._program p ON p.kod_prog = pi.kod_prog WHERE pi.intake = :intake AND pi.kod_prog = :programme AND pi.aktif = 1 AND p.kod_tahap IN (2,4) LIMIT 1');
-        $stmt->execute(array(':intake'=>$intake, ':programme'=>$programme));
-        if (!$stmt->fetch()) { throw new Exception('Programme is not offered in this intake.'); }
+        if (!frm_v2_intake_programmes($intake)) { throw new Exception('No programmes offered in this intake.'); }
         $newSiri = $siri['huruf'] . $siri['sesi_intake'] . $siri['no_siri'];
         $stmt = $pdo->prepare('SELECT 1 FROM iform_bio WHERE sirimohon = :siri LIMIT 1');
         $stmt->execute(array(':siri'=>$newSiri));
@@ -111,12 +100,11 @@ function frm_v2_intake_confirm_programme($idMohon, $intake, $programme)
             // Preserve the old application and its outcome; copy personal details only.
             frm_v2_intake_clone_bio($pdo, $newSiri, $idMohon, $bio);
         }
-        $stmt = $pdo->prepare('INSERT INTO prog_mohon (id_mohon, siri_mohon, kod_prog, pilihan) VALUES (:owner, :siri, :programme, 1)');
-        $stmt->execute(array(':owner'=>$idMohon, ':siri'=>$newSiri, ':programme'=>$programme));
         frm_v2_intake_increment_siri($pdo, $intake);
         if (!empty($_SESSION['user_agent'])) { frm_v2_intake_update_agent($pdo, $_SESSION['user_agent'], $newSiri); }
         $pdo->commit();
         $_SESSION['siri_mohon'] = $newSiri;
+        return $newSiri;
     } catch (Exception $e) {
         if ($pdo->inTransaction()) { $pdo->rollBack(); }
         throw $e;
@@ -164,6 +152,15 @@ function frm_v2_intake_build_page($data, $idMohon)
     $data['siri_mohon'] = $sirimohon;
     $data['allow_apply'] = $allowApply;
     $data['intakes'] = $intakes;
+    $data['assigned_intake'] = null;
+    foreach ($applications as $application) {
+        if (!frm_v2_intake_allow_apply(array($application), $today) && substr($application['sirimohon'], 0, 3) !== 'NEW') {
+            $data['assigned_intake'] = $application;
+            $data['siri_mohon'] = $application['sirimohon'];
+            $_SESSION['siri_mohon'] = $application['sirimohon'];
+            break;
+        }
+    }
 
     return $data;
 }
